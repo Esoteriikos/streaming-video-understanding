@@ -107,6 +107,12 @@ class Policy:
         """Lower key is evicted first. Default: oldest first."""
         return item.t
 
+    def victim(self, store: MemoryStore) -> tuple[int, float]:
+        """Index into ``store.items`` of the item to evict, and its key."""
+        keys = [self.evict_key(i) for i in store.items]
+        k = min(range(len(keys)), key=keys.__getitem__)
+        return k, keys[k]
+
     def describe(self) -> dict[str, object]:
         return {"name": self.name}
 
@@ -235,8 +241,145 @@ class Importance(Policy):
         }
 
 
+class Coverage(Policy):
+    """Evict the frame whose neighbours can best stand in for it.
+
+    A remembered frame stands for the stretch of stream between its two neighbours in
+    memory. Dropping it loses ``span * (floor + change)``: the length of that stretch in
+    seconds, times how badly the nearer-looking neighbour would replace it (cosine distance
+    of the embeddings). ``floor`` is the change assumed even when nothing seems to change,
+    so a long still stretch keeps some frames.
+
+    A full memory admits a frame only if it is worth more than the cheapest one there. That
+    bar rises as the stream gets longer, so the detector, which runs on admitted frames
+    only, is called less and less often.
+
+    The other arguments switch single parts off or on for the ablation. ``label_weight``
+    makes a frame with the earliest or latest remembered sighting of an object class count
+    ``1 + label_weight`` times. It did not help and is off.
+    """
+
+    name = "coverage"
+    needs = frozenset({"embedding"})
+
+    def __init__(
+        self,
+        floor: float = 0.05,
+        label_weight: float = 0.0,
+        use_time: bool = True,
+        use_change: bool = True,
+        use_gate: bool = True,
+        min_score: float = 0.3,
+    ) -> None:
+        self.floor = floor
+        self.label_weight = label_weight
+        self.use_time = use_time
+        self.use_change = use_change
+        self.use_gate = use_gate
+        self.min_score = min_score
+        self._last_offered = 0.0
+
+    def _value(self, span: np.ndarray, change: np.ndarray) -> np.ndarray:
+        value = np.ones_like(span)
+        if self.use_time:
+            value = value * span
+        if self.use_change:
+            value = value * (self.floor + change)
+        return value
+
+    def values(self, store: MemoryStore) -> np.ndarray:
+        """What is lost by dropping each item, in the order of ``store.items``."""
+        t = np.array([i.t for i in store.items], dtype=np.float64)
+        now = max(self._last_offered, t[-1])
+        span = np.append(t[1:], now) - np.insert(t[:-1], 0, 0.0)
+        m = store.embedding_matrix()
+        assert m is not None
+        step = 1.0 - np.einsum("ij,ij->i", m[1:], m[:-1])  # change between neighbours
+        change = np.minimum(np.append(step, np.inf), np.insert(step, 0, np.inf))
+        change = np.where(np.isfinite(change), np.maximum(change, 0.0), 1.0)
+        value = self._value(span, change)
+        if self.label_weight:
+            value[sorted(self._sightings(store))] *= 1.0 + self.label_weight
+        return value
+
+    def _sightings(self, store: MemoryStore) -> set[int]:
+        first: dict[str, int] = {}
+        last: dict[str, int] = {}
+        for k, item in enumerate(store.items):
+            for d in item.detections:
+                if d.score >= self.min_score:
+                    first.setdefault(d.label, k)
+                    last[d.label] = k
+        return set(first.values()) | set(last.values())
+
+    def admit(self, cand: Candidate, store: MemoryStore) -> tuple[bool, str]:
+        assert cand.embedding is not None
+        self._last_offered = cand.t
+        if not store.items:
+            return True, "first_frame"
+        if not self.use_gate or not store.is_full():
+            return True, "room"
+        last = store.items[-1]
+        assert last.embedding is not None
+        change = max(0.0, 1.0 - float(last.embedding.astype(np.float32) @ cand.embedding))
+        value = float(self._value(np.array([cand.t - last.t]), np.array([change]))[0])
+        bar = float(self.values(store).min())
+        return value > bar, f"{'covers' if value > bar else 'covered'} v={value:.3f} bar={bar:.3f}"
+
+    def victim(self, store: MemoryStore) -> tuple[int, float]:
+        # The newest frame was just admitted and has no right-hand neighbour to replace it.
+        values = self.values(store)[:-1]
+        k = int(values.argmin())
+        return k, float(values[k])
+
+    def describe(self) -> dict[str, object]:
+        return {
+            "name": self.name,
+            "floor": self.floor,
+            "label_weight": self.label_weight,
+            "use_time": self.use_time,
+            "use_change": self.use_change,
+            "use_gate": self.use_gate,
+        }
+
+
+class Uniform(Policy):
+    """Spread the budget evenly over the whole stream so far.
+
+    Keeps every ``stride``-th frame. When memory is over budget the stride doubles and the
+    frames off the new grid become the first to go. The models run on kept frames only, so
+    this is the strongest baseline that never looks at the picture.
+    """
+
+    name = "uniform"
+
+    def __init__(self) -> None:
+        self.stride = 1
+        self._seen = 0
+        self._order: dict[int, int] = {}  # frame_index -> position in the offered stream
+
+    def admit(self, cand: Candidate, store: MemoryStore) -> tuple[bool, str]:
+        position = self._seen
+        self._seen += 1
+        keep = position % self.stride == 0
+        if keep:
+            self._order[cand.frame_index] = position
+        return keep, f"every_{self.stride}"
+
+    def victim(self, store: MemoryStore) -> tuple[int, float]:
+        while True:
+            for k, item in enumerate(store.items):
+                if self._order[item.frame_index] % self.stride:
+                    del self._order[item.frame_index]
+                    return k, float(self.stride)
+            self.stride *= 2
+
+    def describe(self) -> dict[str, object]:
+        return {"name": self.name, "stride": self.stride}
+
+
 POLICIES: dict[str, type[Policy]] = {
-    p.name: p for p in (KeepAll, EveryN, SceneChange, NewClass, Importance)
+    p.name: p for p in (KeepAll, EveryN, Uniform, SceneChange, NewClass, Importance, Coverage)
 }
 
 
@@ -349,8 +492,8 @@ class MemoryStore:
         return self.max_bytes is not None and self.nbytes > self.max_bytes
 
     def _evict_one(self, at_t: float) -> Eviction:
-        victim = min(self.items, key=self.policy.evict_key)
-        self.items.remove(victim)
+        index, key = self.policy.victim(self)
+        victim = self.items.pop(index)
         self._dirty = True
         why = (
             "over_item_budget"
@@ -361,7 +504,7 @@ class MemoryStore:
             frame_index=victim.frame_index,
             t=victim.t,
             at_t=at_t,
-            reason=f"{why} ({self.policy.name}: {self.policy.evict_key(victim):.3f})",
+            reason=f"{why} ({self.policy.name}: {key:.3f})",
             importance=victim.importance,
             labels=tuple(sorted(victim.labels)),
         )

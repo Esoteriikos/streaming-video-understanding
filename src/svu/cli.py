@@ -80,7 +80,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser("eval", help="score policies and budgets on data/questions.json")
     e.add_argument("--questions", type=Path, default=Path("data/questions.json"))
-    e.add_argument("--policies", default="keep_all,every_n,scene_change,new_class,importance")
+    e.add_argument(
+        "--policies", default="keep_all,every_n,uniform,scene_change,new_class,importance,coverage"
+    )
     e.add_argument("--budgets", default="25,50,100,200", help="item budgets, comma separated")
     e.add_argument("--fps", type=float, default=2.0)
     e.add_argument("--clips", default=None, help="subset of clip names, comma separated")
