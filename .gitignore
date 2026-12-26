@@ -11,11 +11,12 @@ build/
 .mypy_cache/
 node_modules/
 *.log
-results/raw/
-data/clips/
-models/
+/results/raw/
+/data/clips/
+/models/
 *.pt
 *.safetensors
 *.gguf
 .DS_Store
 Thumbs.db
+/tmp/
