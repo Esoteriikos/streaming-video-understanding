@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Stream memory</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Stream memory</h1>
+  <p id="source">Loading</p>
+  <p id="model"></p>
+</header>
+<p id="note" hidden></p>
+<p id="alert" role="alert" hidden></p>
+<dl id="stats" aria-label="Memory and stream"></dl>
+<main>
+  <section id="view" aria-labelledby="view-h">
+    <h2 id="view-h">Video</h2>
+    <div id="screen"></div>
+    <p id="caption" aria-live="polite">Choose a frame to see it here.</p>
+  </section>
+  <section id="ask" aria-labelledby="ask-h">
+    <h2 id="ask-h">Question</h2>
+    <form id="form">
+      <label for="q" class="hidden">Ask about the video</label>
+      <input id="q" name="q" list="known" maxlength="1000" autocomplete="off" required
+        placeholder="Ask about the video">
+      <datalist id="known"></datalist>
+      <button>Ask</button>
+    </form>
+    <div id="answer" aria-live="polite"><p class="quiet" id="hint"></p></div>
+    <ol id="frames" aria-label="Frames behind the answer"></ol>
+  </section>
+</main>
+<section id="time" aria-labelledby="time-h">
+  <h2 id="time-h">Memory over the video</h2>
+  <ul id="legend" aria-label="Legend">
+    <li><svg width="6" height="14" aria-hidden="true"><path class="kept" d="M3 0V14"/></svg>in memory</li>
+    <li><svg width="6" height="14" aria-hidden="true"><path class="lost" d="M3 8V14"/></svg>forgotten</li>
+    <li><svg width="10" height="14" aria-hidden="true"><path class="base" d="M0 13H10"/></svg>never stored</li>
+    <li><svg width="12" height="14" aria-hidden="true"><path class="found" d="M1 3H11L6 11Z"/></svg><span id="found-word">found for the question</span></li>
+    <li id="cited-key" hidden><svg width="12" height="14" aria-hidden="true"><path class="cited" d="M1 3H11L6 11Z"/></svg>supports the answer</li>
+    <li id="moment-key" title="When it happens, labelled by hand for the evaluation" hidden><svg width="14" height="14" aria-hidden="true"><path class="moment" d="M1 1H13V13H1Z"/></svg>labelled moment</li>
+  </ul>
+  <div id="track" role="slider" tabindex="0" aria-label="Sampled frames" aria-valuemin="0"
+    aria-valuemax="0" aria-valuenow="0"></div>
+  <p id="detail">Point at the timeline, or focus it and use the arrow keys. Enter or a click shows the frame.</p>
+</section>
+<section id="compare" aria-labelledby="compare-h">
+  <h2 id="compare-h">Memory policies on the same video</h2>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="compare-h">
+  <table>
+    <thead><tr>
+      <th scope="col">Policy</th><th scope="col" class="strip">What it kept</th>
+      <th scope="col">In memory</th><th scope="col">KiB</th><th scope="col">Forgotten</th>
+      <th scope="col">Never stored</th><th scope="col">Closest frame</th>
+      <th scope="col" id="hits-h" hidden>In labelled moment</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+</section>
+</body>
+</html>

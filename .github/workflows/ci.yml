@@ -20,3 +20,16 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked --group browser
+      - run: uv run --group browser playwright install --with-deps chromium
+      - run: uv run --group browser pytest tests/test_ui_browser.py
+        env:
+          SVU_BROWSER: chromium

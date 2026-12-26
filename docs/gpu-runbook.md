@@ -90,7 +90,30 @@ For a camera on the network, unplug it for ten seconds once: the run goes on and
 `results/webcam.json` holds no pictures, but it does list what was seen and when.
 Read it before committing it.
 
-## 7. Record
+## 7. Picture of the page with real answers (10 minutes)
+
+With the answering model from step 3 running, start the page on the street film and wait
+until it says "finished":
+
+```bash
+uv run svu ui data/clips/TripDown1905.mp4 --max-items 100
+```
+
+In another terminal:
+
+```bash
+uv run --group browser playwright install chrome
+```
+
+```bash
+uv run --group browser python scripts/ui_picture.py "When is a cyclist riding along the street?" --need-answer
+```
+
+Writes `docs/ui.jpg`, and fails if the model gave no answer. Then change the caption in
+`README.md`: name the GPU and the answering model, and drop the sentence about the
+recorded run.
+
+## 8. Record
 
 Commit `results/` on a branch, add the tables to `README.md` and `docs/writeup.md`,
 and open a pull request.

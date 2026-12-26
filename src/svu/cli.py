@@ -1,4 +1,5 @@
-"""Command line: ``svu models``, ``svu data``, ``svu run``, ``svu demo``, ``svu eval``."""
+"""Command line: ``svu models``, ``svu data``, ``svu run``, ``svu demo``, ``svu eval``,
+``svu ui``."""
 
 from __future__ import annotations
 
@@ -105,6 +106,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-cache", action="store_true", help="re-run the models instead of replaying the cache"
     )
     e.add_argument("--device", type=int, default=0)
+
+    u = sub.add_parser("ui", help="a local page to watch, ask and compare memory policies")
+    what = u.add_mutually_exclusive_group(required=True)
+    what.add_argument("source", nargs="?", help="video file, webcam index (0) or rtsp:// URL")
+    what.add_argument(
+        "--recorded",
+        metavar="FILM",
+        help="replay the model outputs recorded in data/features/, for example TripDown1905",
+    )
+    u.add_argument("--port", type=int, default=8791, help="port on 127.0.0.1")
+    u.add_argument("--max-items", type=int, default=100, help="item budget of each policy")
+    u.add_argument("--max-bytes", type=int, default=None, help="byte budget of each policy")
+    u.add_argument("--fps", type=float, default=2.0, help="frames sampled per second of video")
+    u.add_argument("--queue", type=int, default=8)
+    u.add_argument("--reconnect", type=float, default=300.0, metavar="SECONDS")
+    u.add_argument("--device", type=int, default=0, help="CUDA device id")
+    u.add_argument("--base-url", default=None, help="answering model, as for `svu run`")
+    u.add_argument("--model", default=None)
     return p
 
 
@@ -271,6 +290,12 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return eval_main(args)
 
 
+def cmd_ui(args: argparse.Namespace) -> int:
+    from svu.ui.server import main as serve
+
+    return serve(args)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -283,6 +308,7 @@ def main(argv: list[str] | None = None) -> int:
         "run": cmd_run,
         "demo": cmd_demo,
         "eval": cmd_eval,
+        "ui": cmd_ui,
     }[args.command](args)
 
 

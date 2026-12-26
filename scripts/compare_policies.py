@@ -27,7 +27,7 @@ import numpy as np
 
 from svu.evaluate import in_windows, load_questions
 from svu.memory import Coverage, Policy, make_policy
-from svu.pipeline import CachedPerceiver, FeatureCache, run_frames
+from svu.pipeline import CachedPerceiver, FeatureCache, RecordedQueries, run_frames
 from svu.qa import OpenAIAnswerer, Question, Retriever
 
 DATA = Path("data")
@@ -52,17 +52,6 @@ ABLATIONS: dict[str, Callable[[], Policy]] = {
     "floor 0.1": partial(Coverage, floor=0.1),
     "floor 0.2": partial(Coverage, floor=0.2),
 }
-
-
-class RecordedQueries:
-    """Text embeddings recorded with the features, in place of the CLIP text encoder."""
-
-    def __init__(self, path: Path) -> None:
-        z = np.load(path, allow_pickle=False)
-        self._by_text = dict(zip(z["texts"].tolist(), z["embeddings"], strict=True))
-
-    def embed_text(self, text: str) -> np.ndarray:
-        return self._by_text[text]
 
 
 @cache
