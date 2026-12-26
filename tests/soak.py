@@ -175,6 +175,22 @@ class Watch:
         ]
 
 
+def interruptions(gaps: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Join gaps less than 5 s apart: from the start of the first to the end of the last.
+
+    One fault can interrupt the stream twice. A server that wakes from a hang first serves what
+    is left of the old publisher's stream and ends it when the new publisher takes over.
+    """
+    joined: list[tuple[float, float]] = []
+    for at, length in gaps:
+        if joined and at - sum(joined[-1]) < 5.0:
+            start = joined.pop()[0]
+            joined.append((start, round(at + length - start, 1)))
+        else:
+            joined.append((at, length))
+    return joined
+
+
 def watch(seconds: float, fps: float, service_s: float = 0.0, policy: str = "coverage", **kw):  # noqa: ANN003, ANN201
     source = FrameSource(URL, target_fps=fps, **kw)
     w = Watch(source, seconds)
@@ -261,11 +277,13 @@ def outage(rtsp: Rtsp, minutes: float) -> tuple[dict, dict]:
     thread.start()
     w, run, stats = watch(170, fps=5, reconnect_s=60)
     thread.join(timeout=30)
-    gaps = w.gaps(longer_than=3.0)
+    gaps = w.gaps(longer_than=1.0)
+    lost = interruptions(gaps)
     kept = [i.t for i in run.store.items]
     measured = {
         "outages_s": [8, 15, 20],
         "gaps_at_and_length_s": gaps,
+        "interruptions_at_and_length_s": lost,
         "reconnects": stats.reconnects,
         "outage_s": round(stats.outage_s, 1),
         "dropped": stats.frames_dropped,
@@ -275,10 +293,10 @@ def outage(rtsp: Rtsp, minutes: float) -> tuple[dict, dict]:
     }
     allowed = 16.0  # the longest pause between two attempts, a read timeout and a restart
     return measured, {
-        "three gaps, one per fault": len(gaps) == 3,
-        "each gap covers its outage and little more": len(gaps) == 3
-        and all(o <= g <= o + allowed for o, (_, g) in zip((8, 15, 20), gaps, strict=True)),
-        "frames arrived after the last fault": w.times[-1] > sum(gaps[-1]) + 5,
+        "three interruptions, one per fault": len(lost) == 3,
+        "each covers its outage and little more": len(lost) == 3
+        and all(o <= g <= o + allowed for o, (_, g) in zip((8, 15, 20), lost, strict=True)),
+        "frames arrived after the last fault": w.times[-1] > sum(lost[-1]) + 5,
         "memory from before the first fault survived": min(kept) < 20,
         "frames stayed in order": w.times == sorted(w.times),
     }
