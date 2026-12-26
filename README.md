@@ -41,8 +41,8 @@ stage, the last eviction with its reason, and then each question with its
 answer and one line per piece of evidence: timestamp, frame index, the labels
 detected there, and why that frame was chosen.
 
-A camera or stream works the same way. If it goes away, `svu` reconnects and
-carries on. Ctrl-C ends the stream and then answers from what was remembered:
+A camera or stream works the same way. Ctrl-C ends the stream and then answers
+from what was remembered:
 
 ```bash
 uv run svu run 0 --max-items 200 --max-frames 600 --ask "When did a person last appear?"
@@ -61,8 +61,8 @@ decision and the answers as JSON.
 
 `uniform` and `coverage` spread a fixed memory over everything seen so far. On
 67 held-out questions about four films, both put the right moment in front of
-the answering model more often than the four policies that react to single
-frames. Share of questions with evidence offered, in percent:
+the answering model more often than the other four policies at every budget.
+Share of questions with evidence offered, in percent:
 
 | policy | 25 frames per film | 50 | 100 | 200 | mean |
 |---|---|---|---|---|---|
@@ -86,7 +86,7 @@ uv run python scripts/compare_policies.py heldout
 
 Measured on GitHub Actions (ubuntu-latest, 4 cores) from recorded YOLOX-Nano and
 CLIP ViT-B/32 outputs at one frame per second, averaged over eight starting
-frames. Data: [results/policies](results/policies). Method, intervals and
+frames, at commit 69d37ab. Data: [results/policies](results/policies). Method, intervals and
 ablations: [docs/writeup.md](docs/writeup.md). `uv run svu eval` scores full answers
 on a CUDA machine, step by step in [docs/gpu-runbook.md](docs/gpu-runbook.md).
 
@@ -99,8 +99,6 @@ questions are known.
 - **Ingest.** OpenCV reads in its own thread and samples at a target rate
   into a bounded queue. A file waits when the queue is full; a camera or RTSP
   stream drops the frame and counts it, so answers stay close to the present.
-  A stream that goes away is reopened with growing pauses while stream time
-  keeps running, so later frames carry the right times.
 - **Perception.** YOLOX-Nano (80 COCO classes) and CLIP ViT-B/32, both
   through ONNX Runtime on the CUDA execution provider. Perception is lazy: a
   policy pays only for the models it needs to decide, and the detector runs on
