@@ -13,8 +13,8 @@ from svu import __version__
 def _add_run_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--policy",
-        default="importance",
-        help="keep_all, every_n, scene_change, new_class, importance",
+        default="uniform",
+        help="keep_all, every_n, uniform, scene_change, new_class, importance, coverage",
     )
     p.add_argument("--n", type=int, default=5, help="every_n: keep one frame in N")
     p.add_argument(
