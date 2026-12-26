@@ -46,7 +46,7 @@ queue is full instead of waiting, and the drops are counted. Ctrl-C ends the
 stream and then answers from what was remembered:
 
 ```bash
-uv run svu run 0 --policy importance --max-items 200 --max-frames 600 --ask "When did a person last appear?"
+uv run svu run 0 --max-items 200 --max-frames 600 --ask "When did a person last appear?"
 ```
 
 ```bash

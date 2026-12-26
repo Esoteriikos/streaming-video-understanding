@@ -118,3 +118,11 @@ load, limits stated, write-up.
 - **A correct answer needs correct evidence.** A right word with a citation
   outside the ground-truth window scores zero. Each miss is attributed to
   sampling, forgetting, retrieval or the answering model.
+- **The held-out run was fixed before it was made (2026-12-26).** `coverage`
+  keeps `floor=0.05`, no label bonus, gate on: the first values tried, which the
+  development questions gave no reason to change. The measure is the share of
+  questions for which retrieval offers a frame from the window, averaged over
+  budgets of 25, 50, 100 and 200 frames per film at one frame per second, as a
+  paired difference with a 95% bootstrap interval over questions. It is
+  reported against every other policy, `uniform` included, for all films and
+  for the two single-take films. Whatever it shows is what gets reported.

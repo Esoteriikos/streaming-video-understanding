@@ -1,0 +1,27 @@
+coverage_minus,films,questions,points,low,high
+every_n,all,67,11.6,4.4,18.9
+every_n,single_take,24,9.0,-0.3,17.7
+scene_change,all,67,15.2,6.0,24.3
+scene_change,single_take,24,15.1,-3.4,32.9
+new_class,all,67,14.2,4.8,23.4
+new_class,single_take,24,5.1,-13.4,23.7
+importance,all,67,15.3,7.2,23.4
+importance,single_take,24,26.3,10.0,43.2
+uniform,all,67,-1.4,-6.5,3.6
+uniform,single_take,24,0.4,-4.8,5.5
+without time,all,67,7.3,2.4,12.2
+without time,single_take,24,12.0,2.7,21.7
+without change,all,67,0.0,-4.3,4.5
+without change,single_take,24,5.1,-1.3,11.8
+without floor,all,67,3.1,0.3,6.0
+without floor,single_take,24,6.6,2.0,11.3
+with labels,all,67,1.4,-1.8,4.7
+with labels,single_take,24,4.4,0.0,9.4
+without gate,all,67,-1.7,-5.5,2.1
+without gate,single_take,24,6.1,2.3,10.0
+floor 0.02,all,67,-0.6,-3.3,2.2
+floor 0.02,single_take,24,4.3,0.7,7.9
+floor 0.1,all,67,0.1,-2.3,2.8
+floor 0.1,single_take,24,4.3,-0.8,10.2
+floor 0.2,all,67,-0.3,-3.2,2.5
+floor 0.2,single_take,24,2.5,-2.0,6.9

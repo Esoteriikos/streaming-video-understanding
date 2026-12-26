@@ -140,7 +140,8 @@ class FeatureCache:
 
     @classmethod
     def load(cls, path: Path) -> FeatureCache:
-        z = np.load(path, allow_pickle=False)
+        with np.load(path, allow_pickle=False) as npz:
+            z = {k: npz[k] for k in npz.files}  # indexing the archive decompresses each time
         dets = json.loads(str(z["detections"]))
         thumbs = z["thumbs"].tobytes()
         off = z["thumb_offsets"]

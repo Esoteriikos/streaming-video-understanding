@@ -1,0 +1,32 @@
+name: policies
+
+# Compares the memory policies on the recorded features whenever one of them changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/svu/memory.py
+      - src/svu/qa.py
+      - scripts/compare_policies.py
+      - data/questions*.json
+      - data/features/**
+      - .github/workflows/policies.yml
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        set: [dev, heldout]
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run python scripts/compare_policies.py ${{ matrix.set }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: policies-${{ matrix.set }}
+          path: results/policies/
