@@ -75,9 +75,15 @@ class Rtsp:
     log: Path
     running: dict[str, subprocess.Popen] = field(default_factory=dict)
 
+    def config(self) -> Path:
+        """Without a config file the server accepts no published stream."""
+        path = self.log.parent / "mediamtx.yml"
+        path.write_text("paths:\n  all_others:\n", encoding="utf-8")
+        return path
+
     def start(self, name: str) -> None:
         cmd = {
-            "server": ["mediamtx"],
+            "server": ["mediamtx", str(self.config())],
             "publisher": [
                 *("ffmpeg", "-loglevel", "error", "-re", "-f", "lavfi"),
                 *("-i", "testsrc2=size=640x480:rate=25", "-c:v", "libx264"),
