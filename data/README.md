@@ -20,29 +20,29 @@ The demo clip is a fourth film,
 
 ## Held-out set
 
-`questions_heldout.json` holds 68 questions. Three of the four films are not in
+`questions_heldout.json` holds 67 questions. Three of the four films are not in
 the development set. The street film is in both, with different questions.
 
 | film | year | length | questions | page |
 |---|---|---|---|---|
-| A Trip Down Market Street Before the Fire | 1906 | 833 s | 18 | https://archive.org/details/TripDown1905 |
+| A Trip Down Market Street Before the Fire | 1906 | 833 s | 17 | https://archive.org/details/TripDown1905 |
 | Interior N.Y. Subway, 14th St. to 42nd St. | 1905 | 374 s | 7 | https://archive.org/details/new-york-city-subway-ride |
 | The Airport | 1948 | 631 s | 22 | https://archive.org/details/AirportT1948 |
 | Uncle Jim's Dairy Farm | 1963 | 729 s | 21 | https://archive.org/details/UncleJim1963 |
 
-The first two are essentially one continuous shot each, 25 questions together.
+The first two are essentially one continuous shot each, 24 questions together.
 
 What to ask about was drawn at random, so the choice could not favour a policy.
 `scripts/draw_moments.py` cuts each film into equal slices and draws one moment
 in each, 80 in total, with a fixed seed. The question is about what is on screen
 at that moment (`moment` in the file). Every eighth one asks what is visible at
 that time, the others ask when it happens. The set was written and committed
-before the policy it was made to test. Twelve moments were dropped:
+before the policy it was made to test. Thirteen moments were dropped:
 
 - 5 because the view cannot be told apart from others in the film
   (subway 39, 82, 151, 195; street 312);
-- 4 because they fall inside a development question's window
-  (street 230, 364, 466, 806);
+- 5 because they fall inside a development question's window
+  (street 230, 250, 364, 466, 806);
 - 3 because they show the same view as another drawn moment
   (street 71, subway 311, dairy farm 115).
 

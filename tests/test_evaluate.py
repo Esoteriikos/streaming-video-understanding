@@ -37,7 +37,7 @@ def answer(q: Question, value: object, *times: float) -> Answer:
     ("file", "size", "types"),
     [
         ("questions.json", 50, {"when", "exists", "objects_at"}),
-        ("questions_heldout.json", 68, {"when", "objects_at"}),
+        ("questions_heldout.json", 67, {"when", "objects_at"}),
     ],
 )
 def test_question_set_is_well_formed(file, size, types):
