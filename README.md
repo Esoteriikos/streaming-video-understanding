@@ -9,25 +9,29 @@ of a stream can be forgotten while the answers stay correct?
 Needs a CUDA GPU, Python 3.12+, [`uv`](https://docs.astral.sh/uv/) and an
 OpenAI-compatible chat endpoint such as vLLM.
 
-```powershell
-uv sync
+```bash
+uv sync --extra cuda
 ```
 
-Start the answering model (any instruct model works; this one is Apache-2.0):
+The extra installs the CUDA and cuDNN libraries ONNX Runtime loads. Leave it
+out if the machine already has them.
 
-```powershell
-vllm serve Qwen/Qwen2.5-7B-Instruct --port 8000
+Start the answering model in another terminal. Any instruct model works; this
+one is Apache-2.0. The memory limit leaves room for the detector and CLIP:
+
+```bash
+vllm serve Qwen/Qwen2.5-7B-Instruct --port 8000 --gpu-memory-utilization 0.8
 ```
 
-```powershell
-$env:SVU_OPENAI_MODEL = "Qwen/Qwen2.5-7B-Instruct"
+```bash
+export SVU_OPENAI_MODEL=Qwen/Qwen2.5-7B-Instruct
 ```
 
 Run the demo: it downloads the detector and CLIP (about 610 MB), a 24 second
 public domain clip, ingests it at 2 frames per second into a memory of 12
 items and asks three questions:
 
-```powershell
+```bash
 uv run svu demo
 ```
 
@@ -38,13 +42,14 @@ answer and one line per piece of evidence: timestamp, frame index, the labels
 detected there, and why that frame was chosen.
 
 A camera or stream works the same way; a live source drops frames when the
-queue is full instead of waiting, and the drops are counted:
+queue is full instead of waiting, and the drops are counted. Ctrl-C ends the
+stream and then answers from what was remembered:
 
-```powershell
-uv run svu run 0 --policy importance --max-items 200 --max-frames 600 --ask "When did a person last walk past?"
+```bash
+uv run svu run 0 --policy importance --max-items 200 --max-frames 600 --ask "When did a person last appear?"
 ```
 
-```powershell
+```bash
 uv run svu run rtsp://camera/stream --policy scene_change --max-bytes 5000000 --save memory.json --decisions
 ```
 
@@ -56,23 +61,31 @@ decision and the answers as JSON.
 Accuracy on the 50 questions in `data/questions.json` over three public
 domain films (Prelinger Archives, archive.org), scored as described in
 `data/README.md`. Keep-everything is the baseline. GPU-seconds are the model
-time charged for the policy's decisions plus the frames it kept. Each row is
-produced by the command next to it and written to `results/`.
+time, including pre- and post-processing, charged for the policy's decisions
+and for the frames it kept. Each command writes its row, with the commit and
+the GPU name, to `results/eval.json` and `results/eval.csv`, and every answer
+with its evidence to `results/answers/`.
 
-| policy | budget (items) | accuracy | GPU-seconds | accuracy per GPU-second | hardware | commit | command |
+| policy | budget (items per film) | accuracy | GPU-seconds | accuracy per GPU-second | hardware | commit | command |
 |---|---|---|---|---|---|---|---|
-| keep_all (baseline) | unlimited | | | | | | `uv run svu eval --policies keep_all --budgets 0` |
-| every_n | 50 | | | | | | `uv run svu eval --policies every_n --budgets 50` |
-| scene_change | 50 | | | | | | `uv run svu eval --policies scene_change --budgets 50` |
-| new_class | 50 | | | | | | `uv run svu eval --policies new_class --budgets 50` |
-| importance | 50 | | | | | | `uv run svu eval --policies importance --budgets 50` |
-| every_n | 200 | | | | | | `uv run svu eval --policies every_n --budgets 200` |
-| scene_change | 200 | | | | | | `uv run svu eval --policies scene_change --budgets 200` |
-| new_class | 200 | | | | | | `uv run svu eval --policies new_class --budgets 200` |
-| importance | 200 | | | | | | `uv run svu eval --policies importance --budgets 200` |
+| keep_all (baseline) | unlimited | | | | | | `uv run svu eval --policies keep_all` |
+| every_n | 25 | | | | | | `uv run svu eval --policies every_n --budgets 25` |
+| scene_change | 25 | | | | | | `uv run svu eval --policies scene_change --budgets 25` |
+| new_class | 25 | | | | | | `uv run svu eval --policies new_class --budgets 25` |
+| importance | 25 | | | | | | `uv run svu eval --policies importance --budgets 25` |
+| every_n | 100 | | | | | | `uv run svu eval --policies every_n --budgets 100` |
+| scene_change | 100 | | | | | | `uv run svu eval --policies scene_change --budgets 100` |
+| new_class | 100 | | | | | | `uv run svu eval --policies new_class --budgets 100` |
+| importance | 100 | | | | | | `uv run svu eval --policies importance --budgets 100` |
 
 `uv run svu eval` with no arguments runs every policy at budgets of 25, 50,
-100 and 200 items and writes `results/eval.json` and `results/eval.csv`.
+100 and 200 items. The models run once per film and the sweep replays what
+they produced; `--no-cache` runs them live instead, to check the replay.
+
+Each wrong answer is attributed to the stage that lost it: the frame was never
+sampled, it was forgotten, it was remembered but not retrieved, or it was
+offered and the model still answered wrongly. Only the second is the price of
+a memory policy.
 
 ## Design
 
@@ -98,10 +111,11 @@ questions are known.
   timestamps it relies on; a citation that is not a remembered frame is
   dropped. The model phrases the answer and cannot invent evidence.
 
-Rejected: YOLOv8 (AGPL-3.0 weights); the int8 CLIP export (its quantisation
-ops are not CUDA kernels); a learned keep policy at this stage (that is level
-3); downloading a public video QA set (the ones with timestamps are built on
-YouTube videos that cannot be redistributed).
+Rejected: YOLOv8 (AGPL-3.0 weights); the int8 CLIP export (ONNX Runtime
+has no CUDA kernel for `DynamicQuantizeLinear`, so part of the graph would
+leave the GPU); a learned keep policy, until the score that needs no training
+has been measured; downloading a public video QA set (the ones with timestamps are built on
+web or television video that cannot be redistributed).
 
 ## Limits
 
@@ -114,8 +128,13 @@ YouTube videos that cannot be redistributed).
   answered by CLIP similarity alone.
 - The eviction policies see only the past. A frame that matters only in
   hindsight is lost once evicted; the eviction log says when.
-- Sweeps over policies replay a recorded feature cache rather than re-running
-  the models; the charged GPU-seconds are the recorded per-call latencies.
+- `every_n`, `scene_change` and `new_class` evict the oldest frame, so on a
+  long stream under a tight budget they remember only the recent past.
+- Sweeps over policies replay recorded features rather than re-running the
+  models; the charged GPU-seconds are the recorded per-call latencies.
+- The question set is small and hand-written, over three films from 1906 to
+  1952. `data/README.md` says how the time windows were made and how precise
+  they are.
 
 ## Resume names
 
