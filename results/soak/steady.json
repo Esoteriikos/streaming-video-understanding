@@ -1,0 +1,29 @@
+{
+ "scenario": "steady",
+ "measured": {
+  "minutes": 60.0,
+  "frames_read": 89987,
+  "sampled": 35982,
+  "dropped": 0,
+  "reconnects": 0,
+  "items": 200,
+  "memory_kib": 899,
+  "evicted": 729,
+  "lag_p50_s": 0.0,
+  "lag_p99_s": 0.0,
+  "rss_start_mb": 73.5,
+  "rss_end_mb": 83.4,
+  "rss_growth_mb": 1.2
+ },
+ "checks": {
+  "at least 99% of the expected frames were sampled": true,
+  "under 0.1% dropped": true,
+  "never reconnected": true,
+  "within the item budget": true,
+  "memory use grew less than 20 MB": true
+ },
+ "machine": "Linux x86_64, 4 cores",
+ "python": "3.13.18",
+ "opencv": "5.1.0",
+ "commit": "2941bc3"
+}
