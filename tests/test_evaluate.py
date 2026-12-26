@@ -21,7 +21,7 @@ from svu.qa import Answer, Evidence, OpenAIAnswerer, Question
 from tests.doubles import FakePerceiver, FakeTextEncoder, Scene, frames
 from tests.test_qa import endpoint  # noqa: F401 - fixture
 
-QUESTIONS = Path(__file__).parent.parent / "data" / "questions.json"
+DATA = Path(__file__).parent.parent / "data"
 SCENES = [
     Scene("street", 0, 19, labels=("car",)),
     Scene("park", 20, 39, labels=("dog", "person")),
@@ -33,10 +33,17 @@ def answer(q: Question, value: object, *times: float) -> Answer:
     return Answer(q, "", [Evidence(t, 0, "") for t in times], value)
 
 
-def test_question_set_is_well_formed():
-    qs = load_questions(QUESTIONS)
-    assert len(qs) == 50 and len({q.id for q in qs}) == 50
-    assert set(Counter(q.type for q in qs)) == {"when", "exists", "objects_at"}
+@pytest.mark.parametrize(
+    ("file", "size", "types"),
+    [
+        ("questions.json", 50, {"when", "exists", "objects_at"}),
+        ("questions_heldout.json", 67, {"when", "objects_at"}),
+    ],
+)
+def test_question_set_is_well_formed(file, size, types):
+    qs = load_questions(DATA / file)
+    assert len(qs) == size and len({q.id for q in qs}) == size
+    assert set(Counter(q.type for q in qs)) == types
     for q in qs:
         assert q.clip in CLIPS, q.id
         assert q.label is None or q.label in COCO_LABELS, q.id
@@ -48,6 +55,13 @@ def test_question_set_is_well_formed():
             assert q.windows, q.id
         if q.type == "objects_at":
             assert set(q.answer) <= set(COCO_LABELS) and in_windows(q.t, q.windows, 0), q.id
+
+
+def test_held_out_questions_do_not_overlap_the_development_set():
+    dev = load_questions(DATA / "questions.json")
+    for q in json.loads((DATA / "questions_heldout.json").read_text(encoding="utf-8")):
+        assert in_windows(q["moment"], q["windows"]), q["id"]
+        assert not any(d.clip == q["clip"] and in_windows(q["moment"], d.windows, 0) for d in dev)
 
 
 def test_scoring_needs_the_right_answer_and_evidence_in_the_window():

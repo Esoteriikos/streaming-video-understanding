@@ -1,5 +1,10 @@
 # Evaluation data
 
+Two question sets: `questions.json` is for choosing settings, and
+`questions_heldout.json` is for reporting. Nothing may be tuned on the second.
+
+## Development set
+
 `questions.json` holds 50 questions over three films from the Prelinger
 Archives on archive.org. The films are not in this repository: they are
 downloaded on first use and checked by SHA-256 (`src/svu/data.py`).
@@ -13,12 +18,48 @@ downloaded on first use and checked by SHA-256 (`src/svu/data.py`).
 The demo clip is a fourth film,
 [Amateur film: Dog Cart](https://archive.org/details/DogCart1947), ca. 1947.
 
-**Licence.** The archive.org pages mark all four films as public domain. That
-is the archive's statement. The first two carry a copyright notice from the
-time of release on their title cards, so check their status yourself before
+## Held-out set
+
+`questions_heldout.json` holds 67 questions. Three of the four films are not in
+the development set. The street film is in both, with different questions.
+
+| film | year | length | questions | page |
+|---|---|---|---|---|
+| A Trip Down Market Street Before the Fire | 1906 | 833 s | 17 | https://archive.org/details/TripDown1905 |
+| Interior N.Y. Subway, 14th St. to 42nd St. | 1905 | 374 s | 7 | https://archive.org/details/new-york-city-subway-ride |
+| The Airport | 1948 | 631 s | 22 | https://archive.org/details/AirportT1948 |
+| Uncle Jim's Dairy Farm | 1963 | 729 s | 21 | https://archive.org/details/UncleJim1963 |
+
+The first two are essentially one continuous shot each, 24 questions together.
+
+What to ask about was drawn at random, so the choice could not favour a policy.
+`scripts/draw_moments.py` cuts each film into equal slices and draws one moment
+in each, 80 in total, with a fixed seed. The question is about what is on screen
+at that moment (`moment` in the file). Every eighth one asks what is visible at
+that time, the others ask when it happens. The set was written and committed
+before the policy it was made to test. Thirteen moments were dropped:
+
+- 5 because the view cannot be told apart from others in the film
+  (subway 39, 82, 151, 195; street 312);
+- 5 because they fall inside a development question's window
+  (street 230, 250, 364, 466, 806);
+- 3 because they show the same view as another drawn moment
+  (street 71, subway 311, dairy farm 115).
+
+Moments drawn uniformly in time land more often on things that stay on screen
+for long, so this set says little about events shorter than about two seconds.
+
+## Licence
+
+The archive.org pages mark all of these films as public domain. That is the
+archive's statement. Four of them carry a copyright notice from the time of
+release on a title card (Frank and His Dog, Arteries of New York City, The
+Airport, Uncle Jim's Dairy Farm), so check their status yourself before
 redistributing them.
 
 ## Question types
+
+In the development set:
 
 - `when` (36): the answer is a time.
 - `exists` (9): the answer is yes or no. Four of them are no.
