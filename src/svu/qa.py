@@ -110,11 +110,6 @@ class Answer:
         }
 
 
-def fmt_t(t: float) -> str:
-    m, s = divmod(t, 60)
-    return f"{int(m)}:{s:04.1f}" if m else f"{s:.1f}s"
-
-
 def _ev(item: MemoryItem, why: str, sim: float | None = None) -> Evidence:
     return Evidence(item.t, item.frame_index, why, sim, sorted(item.labels))
 
@@ -160,7 +155,7 @@ class OpenAIAnswerer:
     """Chat completion against an OpenAI-compatible endpoint such as vLLM."""
 
     name = "openai"
-    _cite = re.compile(r"\[t=([\d.]+)s?\]")
+    _cite = re.compile(r"\bt\s*=\s*(\d+(?:\.\d+)?)")
 
     def __init__(
         self,
@@ -185,7 +180,9 @@ class OpenAIAnswerer:
         for item, _ in self.r.by_text(q.query or q.text, self.k):
             items[item.frame_index] = item
         if q.label:
-            for item in self.r.by_label(q.label)[:4]:
+            # Both ends, so "first" and "last" questions can each be supported.
+            hits = self.r.by_label(q.label)
+            for item in hits[:3] + hits[-3:]:
                 items[item.frame_index] = item
         if q.t is not None:
             near = self.r.at_time(q.t)
@@ -217,9 +214,11 @@ class OpenAIAnswerer:
             "You answer questions about a video using only the remembered frames listed. "
             "Each frame has a timestamp, the objects a detector found, and a similarity to the "
             "question. Answer in one or two sentences. Cite every timestamp you rely on exactly "
-            "as written, like [t=12.5s]. For yes/no questions start with Yes or No. For 'when' "
-            "questions give the earliest supported timestamp. If the frames do not support an "
-            "answer, say so."
+            "as written, like [t=12.5s], with the best one first. For yes/no questions start "
+            "with Yes or No. If a question asks when something first or last appears, use the "
+            "earliest or latest frame that lists that object. If it asks when an event happens, "
+            "use the frame with the highest similarity. If the frames do not support an answer, "
+            "say so."
         )
         user = "Remembered frames:\n" + "\n".join(lines) + f"\n\nQuestion: {q.text}"
         body = json.dumps(

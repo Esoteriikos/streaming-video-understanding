@@ -37,16 +37,32 @@ def test_file_source_samples_at_rate_without_drops(clip):
     assert src.stats.duration_s == pytest.approx(4.0)
 
 
-def test_realtime_file_drops_when_consumer_is_slow(clip):
+def test_realtime_file_is_paced_and_drops_when_consumer_is_slow(clip):
     src = FrameSource(clip, target_fps=10.0, max_queue=1, realtime=True)
-    delivered = 0
-    for _ in src:
-        delivered += 1
-        time.sleep(0.05)  # slower than the reader
+    started = time.perf_counter()
+    times = []
+    for frame in src:
+        times.append(frame.t)
+        time.sleep(0.25)  # slower than the 10 fps source
+    assert time.perf_counter() - started >= 3.8  # 4 s of video takes about 4 s
     assert src.stats.frames_sampled == 40
     assert src.stats.frames_dropped > 0
-    assert src.stats.frames_dropped + delivered == src.stats.frames_sampled
+    assert src.stats.frames_dropped + len(times) == src.stats.frames_sampled
+    assert max(times) <= 3.9 and times == sorted(times)  # stream time, not wall time
     assert src.stats.live is True
+
+
+def test_realtime_keeps_the_sampling_rate(clip):
+    src = FrameSource(clip, target_fps=2.0, max_queue=8, realtime=True)
+    assert [round(f.t, 1) for f in src] == [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5]
+    assert src.stats.frames_dropped == 0
+
+
+def test_stop_releases_a_blocked_reader(clip):
+    src = FrameSource(clip, target_fps=10.0, max_queue=1).start()
+    time.sleep(0.3)
+    src.stop()
+    assert src._thread is not None and not src._thread.is_alive()
 
 
 def test_max_frames_stops_early(clip):

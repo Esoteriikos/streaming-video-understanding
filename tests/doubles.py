@@ -7,6 +7,7 @@ fake text encoder maps a word to the same centre, so retrieval by text works too
 
 from __future__ import annotations
 
+import zlib
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -18,7 +19,7 @@ DIM = 32
 
 
 def centre(name: str) -> np.ndarray:
-    v = np.random.default_rng(abs(hash(name)) % (2**32)).normal(size=DIM).astype(np.float32)
+    v = np.random.default_rng(zlib.crc32(name.encode())).normal(size=DIM).astype(np.float32)
     return v / np.linalg.norm(v)
 
 

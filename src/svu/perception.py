@@ -64,6 +64,8 @@ def _session(path: Path, device_id: int):  # noqa: ANN202 - onnxruntime is impor
             f"{CUDA_PROVIDER} is not available in this onnxruntime build "
             f"({ort.get_available_providers()}); install onnxruntime-gpu with CUDA"
         )
+    if hasattr(ort, "preload_dlls"):
+        ort.preload_dlls()  # finds the CUDA libraries installed by the `cuda` extra
     so = ort.SessionOptions()
     so.log_severity_level = 3
     session = ort.InferenceSession(

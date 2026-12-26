@@ -7,7 +7,7 @@ import pytest
 
 from svu.memory import KeepAll
 from svu.pipeline import run_frames
-from svu.qa import OpenAIAnswerer, Question, Retriever, fmt_t
+from svu.qa import OpenAIAnswerer, Question, Retriever
 from tests.doubles import FakePerceiver, FakeTextEncoder, Scene, frames
 
 SCENES = [
@@ -83,10 +83,6 @@ def test_retriever_by_text_label_and_time(retriever: Retriever):
     assert retriever.at_time(10.3).frame_index == 21
 
 
-def test_fmt_t():
-    assert fmt_t(5.0) == "5.0s" and fmt_t(125.0) == "2:05.0"
-
-
 def test_openai_answerer_cites_only_retrieved_frames(endpoint: str, retriever: Retriever):
     a = OpenAIAnswerer(retriever, base_url=endpoint, model="test", k=3)
     ans = a.answer(
@@ -130,3 +126,15 @@ def test_context_includes_label_and_time_hits(retriever: Retriever):
     assert any(i <= 19 for i in idx)  # street by text
     assert ctx == sorted(ctx, key=lambda it: it.t)
     assert isinstance(a.r.text_embedding("street"), np.ndarray)
+
+
+def test_context_holds_first_and_last_sighting(retriever: Retriever):
+    a = OpenAIAnswerer(retriever, base_url="http://127.0.0.1:9/v1", k=1)
+    ctx = a.context(Question(id="q", text="last dog?", type="when", label="dog", query="harbour"))
+    idx = {it.frame_index for it in ctx}
+    assert {20, 39} <= idx
+
+
+def test_citations_are_read_in_any_bracket_style():
+    text = "Seen at [t=1.0s, t=2.5s] and again at t = 40."
+    assert OpenAIAnswerer._cite.findall(text) == ["1.0", "2.5", "40"]
