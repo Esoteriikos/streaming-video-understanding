@@ -39,14 +39,14 @@
   {"id": "a18", "clip": "Arteries1941", "type": "exists", "text": "Is there an elephant in the video?", "query": "a photo of an elephant", "label": "elephant", "answer": false, "windows": []},
   {"id": "a19", "clip": "Arteries1941", "type": "exists", "text": "Is there a bus in the video?", "query": "a photo of a bus", "label": "bus", "answer": true, "windows": [[166, 168], [271, 274], [320, 328], [334, 340], [351, 358], [421, 422], [425, 432], [498, 501]]},
   {"id": "a20", "clip": "Arteries1941", "type": "objects_at", "text": "What is visible at 6:08?", "query": "What is visible at 6:08?", "t": 368, "answer": ["car"], "windows": [[366, 373]]},
-  {"id": "t01", "clip": "TripDown1905", "type": "when", "text": "When is a cyclist riding close in front of the camera?", "query": "a man riding a bicycle away from the camera", "label": "bicycle", "windows": [[172, 177], [226, 238], [271, 285], [348, 353]]},
+  {"id": "t01", "clip": "TripDown1905", "type": "when", "text": "When is a cyclist riding along the street?", "query": "a man riding a bicycle along a street", "label": "bicycle", "windows": [[172, 177], [226, 238], [248, 250], [271, 285], [348, 353], [713, 720]]},
   {"id": "t02", "clip": "TripDown1905", "type": "when", "text": "When does the sight-seeing car cross the street?", "query": "a long sight-seeing streetcar crossing the street", "windows": [[358, 378]]},
   {"id": "t03", "clip": "TripDown1905", "type": "when", "text": "When does a wagon marked Eureka pass the arches?", "query": "a wagon driver in front of a building with large arches", "windows": [[806, 813]]},
   {"id": "t04", "clip": "TripDown1905", "type": "when", "text": "When do boys wave at the camera?", "query": "boys in caps waving at the camera", "windows": [[817, 833]]},
   {"id": "t05", "clip": "TripDown1905", "type": "when", "text": "When does a policeman walk past?", "query": "a policeman in uniform with a club walking on the street", "windows": [[243, 248]]},
   {"id": "t06", "clip": "TripDown1905", "type": "exists", "text": "Is there an airplane in the video?", "query": "a photo of an airplane", "label": "airplane", "answer": false, "windows": []},
   {"id": "t07", "clip": "TripDown1905", "type": "exists", "text": "Is there a traffic light in the video?", "query": "a photo of a traffic light", "label": "traffic_light", "answer": false, "windows": []},
-  {"id": "t08", "clip": "TripDown1905", "type": "exists", "text": "Is there a bicycle in the video?", "query": "a photo of a bicycle", "label": "bicycle", "answer": true, "windows": [[172, 177], [226, 238], [271, 285], [348, 353]]},
+  {"id": "t08", "clip": "TripDown1905", "type": "exists", "text": "Is there a bicycle in the video?", "query": "a photo of a bicycle", "label": "bicycle", "answer": true, "windows": [[172, 177], [226, 238], [248, 250], [271, 285], [348, 353], [713, 720]]},
   {"id": "t09", "clip": "TripDown1905", "type": "objects_at", "text": "What is visible at 7:48?", "query": "What is visible at 7:48?", "t": 468, "answer": ["car"], "windows": [[466, 470]]},
   {"id": "t10", "clip": "TripDown1905", "type": "objects_at", "text": "What is visible at 8:46?", "query": "What is visible at 8:46?", "t": 526, "answer": ["horse"], "windows": [[517, 530]]}
 ]
