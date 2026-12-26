@@ -12,6 +12,7 @@ build/
 node_modules/
 *.log
 /results/raw/
+/results/heldout/raw/
 /data/clips/
 /models/
 *.pt
