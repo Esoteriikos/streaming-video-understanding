@@ -100,7 +100,7 @@ def summarise(rows: list[dict[str, object]], runs: list) -> dict[str, object]:
         "frames_seen": sum(r.frames_seen for r in runs),
         "items_kept": sum(len(r.store) for r in runs),
         "bytes_kept": sum(r.store.nbytes for r in runs),
-        "evictions": sum(len(r.store.evictions) for r in runs),
+        "evictions": sum(r.store.stats.evicted for r in runs),
         "correct_by_type": by_type,
         **{f"miss_{m}": misses.get(m, 0) for m in MISSES},
     }

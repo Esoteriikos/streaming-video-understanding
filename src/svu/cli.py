@@ -26,7 +26,12 @@ def _add_run_args(p: argparse.ArgumentParser) -> None:
         default=30.0,
         help="new_class: seconds before a class is new again",
     )
-    p.add_argument("--max-items", type=int, default=None, help="memory item budget")
+    p.add_argument(
+        "--max-items",
+        type=int,
+        default=None,
+        help="memory item budget; a camera gets 1000 when no budget is given",
+    )
     p.add_argument("--max-bytes", type=int, default=None, help="memory byte budget")
     p.add_argument("--fps", type=float, default=2.0, help="frames sampled per second of video")
     p.add_argument(
@@ -37,6 +42,13 @@ def _add_run_args(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument(
         "--queue", type=int, default=8, help="bounded queue size between reader and perception"
+    )
+    p.add_argument(
+        "--reconnect",
+        type=float,
+        default=300.0,
+        metavar="SECONDS",
+        help="how long to keep trying to reopen a camera or stream that went away",
     )
     p.add_argument("--device", type=int, default=0, help="CUDA device id")
     p.add_argument(
@@ -96,6 +108,9 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+LIVE_ITEMS = 1000  # budget for a camera when none is given, because it never ends
+
+
 def _policy_from_args(args: argparse.Namespace):  # noqa: ANN202
     from svu.memory import make_policy
 
@@ -141,9 +156,12 @@ def cmd_data(args: argparse.Namespace) -> int:
 
 
 def _run(source: str, args: argparse.Namespace) -> int:
+    from svu.ingest import is_live_source
     from svu.pipeline import LivePerceiver, run_source
     from svu.qa import OpenAIAnswerer, Question, Retriever
 
+    if args.max_items is None and args.max_bytes is None and is_live_source(source):
+        args.max_items = LIVE_ITEMS
     policy = _policy_from_args(args)
     perceiver = LivePerceiver(device_id=args.device)
     if not args.json:
@@ -163,6 +181,7 @@ def _run(source: str, args: argparse.Namespace) -> int:
         perceiver=perceiver,
         log_decisions=args.decisions,
         progress=args.progress,
+        reconnect_s=args.reconnect,
     )
     store = result.store
     summary = result.as_dict()
@@ -182,6 +201,11 @@ def _run(source: str, args: argparse.Namespace) -> int:
             f"at {args.fps} fps, dropped {ing.frames_dropped}, delivered {ing.frames_delivered}"
             f"{' (live)' if ing.live else ''}"
         )
+        if ing.reconnects or ing.ended == "connection_lost":
+            print(
+                f"stream: reconnected {ing.reconnects} times after {ing.outage_s:.1f}s of outage"
+                f"{'; then the connection was lost' if ing.ended == 'connection_lost' else ''}"
+            )
         st = store.stats
         print(
             f"memory: offered {st.offered}, kept {st.kept}, evicted {st.evicted}, "

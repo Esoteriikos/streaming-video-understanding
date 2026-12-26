@@ -10,6 +10,7 @@ Every eviction is logged with its reason.
 from __future__ import annotations
 
 import time
+from collections import deque
 from dataclasses import dataclass
 from typing import Literal
 
@@ -404,19 +405,24 @@ class MemoryStats:
 
 
 class MemoryStore:
-    """Items under an item budget and a byte budget. ``None`` means unlimited."""
+    """Items under an item budget and a byte budget. ``None`` means unlimited.
+
+    ``eviction_log`` bounds how many evictions are remembered, so that an endless stream does
+    not grow the log for ever. ``stats.evicted`` counts all of them.
+    """
 
     def __init__(
         self,
         policy: Policy,
         max_items: int | None = None,
         max_bytes: int | None = None,
+        eviction_log: int = 10_000,
     ) -> None:
         self.policy = policy
         self.max_items = max_items
         self.max_bytes = max_bytes
         self.items: list[MemoryItem] = []
-        self.evictions: list[Eviction] = []
+        self.evictions: deque[Eviction] = deque(maxlen=eviction_log)
         self.stats = MemoryStats()
         self._matrix: np.ndarray | None = None  # float32 [n, d], rebuilt lazily
         self._dirty = False
@@ -524,6 +530,6 @@ class MemoryStore:
             "max_bytes": self.max_bytes,
             "items": len(self.items),
             "bytes": self.nbytes,
-            "evictions": len(self.evictions),
+            "evictions": self.stats.evicted,
             "stats": self.stats.as_dict(),
         }
