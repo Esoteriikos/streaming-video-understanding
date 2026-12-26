@@ -1,0 +1,59 @@
+{
+ "scenario": "outage",
+ "measured": {
+  "outages_s": [
+   8,
+   15,
+   20
+  ],
+  "gaps_at_and_length_s": [
+   [
+    18.0,
+    11.1
+   ],
+   [
+    52.0,
+    19.1
+   ],
+   [
+    94.0,
+    20.1
+   ],
+   [
+    114.1,
+    3.0
+   ]
+  ],
+  "interruptions_at_and_length_s": [
+   [
+    18.0,
+    11.1
+   ],
+   [
+    52.0,
+    19.1
+   ],
+   [
+    94.0,
+    23.1
+   ]
+  ],
+  "reconnects": 4,
+  "outage_s": 53.0,
+  "dropped": 0,
+  "delivered": 581,
+  "items": 200,
+  "ended": "stopped"
+ },
+ "checks": {
+  "three interruptions, one per fault": true,
+  "each covers its outage and little more": true,
+  "frames arrived after the last fault": true,
+  "memory from before the first fault survived": true,
+  "frames stayed in order": true
+ },
+ "machine": "Linux x86_64, 4 cores",
+ "python": "3.13.18",
+ "opencv": "5.1.0",
+ "commit": "ed20911"
+}

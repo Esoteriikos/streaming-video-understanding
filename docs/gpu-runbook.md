@@ -84,6 +84,8 @@ uv run svu run 0 --max-frames 7200 --max-items 200 --progress 600 --save results
 ```
 
 Writes `results/webcam.json`; the counts are under `run.ingest` and `run.memory`.
+For a camera on the network, unplug it for ten seconds once: the run goes on and
+`reconnects` is 1.
 
 `results/webcam.json` holds no pictures, but it does list what was seen and when.
 Read it before committing it.

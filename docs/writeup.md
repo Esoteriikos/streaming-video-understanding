@@ -112,6 +112,47 @@ an object class was tried on the development questions, did not help and is off.
   frames per film offers evidence for 72.0% of the questions, keeping about 640
   frames per film for 73.1%.
 
+## Behaviour on a live stream
+
+Measured on GitHub Actions (ubuntu-latest, 4 cores, OpenCV 5.1) with a memory of 200
+frames. A 32x16 pixel embedding takes the place of the detector and CLIP, because
+the queue, the reconnects and the memory bounds are what is measured. Growth in
+memory use compares the second quarter of a run with the end of it, after warm-up;
+the 60-minute process went from 73.5 to 83.4 MB overall.
+MediaMTX serves an
+H.264 stream that ffmpeg publishes, OpenCV reads it over TCP, and the policy is
+`coverage`. In the 24-hour scenario the frames are generated and both `coverage`
+and `uniform` run. Raw data: `results/soak/`.
+
+    uv run python -m tests.soak steady --minutes 60
+
+| scenario | what happened | result | commit |
+|---|---|---|---|
+| steady, 60 minutes at 10 frames per second | 35,982 frames sampled | 0 dropped, 0 reconnects, memory use up 1.2 MB | 2941bc3 |
+| overload, 10 frames per second into room for 2.5 | 1,189 sampled, 885 dropped and counted | delay at most 3.21 s with a queue of 8 | ed20911 |
+| publisher gone 8 s, server gone 15 s, server hung 20 s | reconnected each time | frames back after 11.1, 19.1 and 23.1 s | ed20911 |
+| server gone for good, `--reconnect 20` | run ended after 35 s, 15 s of it with a stream | the 66 remembered frames kept | ed20911 |
+| 24 hours at 2 frames per second, replayed without waiting | 172,800 frames | 200 frames in memory, memory use up 0.1 MB | ed20911 |
+
+**A full queue drops the new frame.** The delay is then at most the queue length
+plus one, times the time per frame: 3.6 s in the overload run, where the longest
+was 3.21 s. Every sampled frame is delivered, still queued or counted as dropped.
+
+**A lost stream is reopened** after pauses that grow from 0.5 to 10 s, for as long as
+`--reconnect` allows. Stream time keeps running, so an outage is a gap in the
+timestamps and not a shift.
+
+**A silent stream counts as lost after 5 s.** The outage run found that OpenCV
+returns frames still held by the decoder when a read times out. They would have
+been stamped with the time after the wait, so evidence would have pointed at the
+wrong moment. `svu` discards them. A hang can interrupt the stream twice, because
+the server first serves what is left of the old session. The times in the table run
+from the first lost frame to final recovery.
+
+**Nothing grows with the stream.** Items are bounded by the budget, the queue by its
+length and the eviction log by 10,000 entries. `coverage` spends 0.078 ms per frame on
+its decision with 200 items in memory.
+
 ## Rejected
 
 - **YOLOv8**: its weights are AGPL-3.0.

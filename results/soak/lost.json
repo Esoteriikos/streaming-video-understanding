@@ -1,0 +1,19 @@
+{
+ "scenario": "lost",
+ "measured": {
+  "server_gone_after_s": 15,
+  "reconnect_s": 20,
+  "run_ended_after_s": 35.0,
+  "ended": "connection_lost",
+  "items": 66
+ },
+ "checks": {
+  "the run ended by itself": true,
+  "it ended within 15 s of the limit": true,
+  "what was remembered is still there": true
+ },
+ "machine": "Linux x86_64, 4 cores",
+ "python": "3.13.18",
+ "opencv": "5.1.0",
+ "commit": "ed20911"
+}

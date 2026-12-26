@@ -41,8 +41,8 @@ stage, the last eviction with its reason, and then each question with its
 answer and one line per piece of evidence: timestamp, frame index, the labels
 detected there, and why that frame was chosen.
 
-A camera or stream works the same way. Ctrl-C ends the stream and then answers
-from what was remembered:
+A camera or stream works the same way. If it goes away, `svu` reconnects and
+carries on. Ctrl-C ends the stream and then answers from what was remembered:
 
 ```bash
 uv run svu run 0 --max-items 200 --max-frames 600 --ask "When did a person last appear?"
@@ -90,6 +90,31 @@ frames, at commit 69d37ab. Data: [results/policies](results/policies). Method, i
 ablations: [docs/writeup.md](docs/writeup.md). `uv run svu eval` scores full answers
 on a CUDA machine, step by step in [docs/gpu-runbook.md](docs/gpu-runbook.md).
 
+### Live streams
+
+A camera stream over RTSP, served by MediaMTX, with faults on purpose:
+
+| scenario | what happened | result | commit |
+|---|---|---|---|
+| steady, 60 minutes at 10 frames per second | 35,982 frames sampled | 0 dropped, 0 reconnects, memory use up 1.2 MB | 2941bc3 |
+| overload, 10 frames per second into room for 2.5 | 1,189 sampled, 885 dropped and counted | delay at most 3.21 s with a queue of 8 | ed20911 |
+| publisher gone 8 s, server gone 15 s, server hung 20 s | reconnected each time | frames back after 11.1, 19.1 and 23.1 s | ed20911 |
+| server gone for good, `--reconnect 20` | run ended after 35 s, 15 s of it with a stream | the 66 remembered frames kept | ed20911 |
+| 24 hours at 2 frames per second, replayed without waiting | 172,800 frames | 200 frames in memory, memory use up 0.1 MB | ed20911 |
+
+```bash
+uv run python -m tests.soak steady --minutes 60
+```
+
+The other scenarios are `overload`, `outage`, `lost` and `endless`; the last one
+generates its frames instead of reading a stream.
+
+Measured on GitHub Actions (ubuntu-latest, 4 cores, OpenCV 5.1) with a memory of 200
+frames. A 32x16 pixel embedding takes the place of the detector and CLIP, because
+the queue, the reconnects and the memory bounds are what is measured. Growth in
+memory use compares the second quarter of a run with the end of it, after warm-up;
+the 60-minute process went from 73.5 to 83.4 MB overall. Data: [results/soak](results/soak).
+
 ## Design
 
 The hard problem is deciding, as each frame arrives and under a fixed item
@@ -99,6 +124,8 @@ questions are known.
 - **Ingest.** OpenCV reads in its own thread and samples at a target rate
   into a bounded queue. A file waits when the queue is full; a camera or RTSP
   stream drops the frame and counts it, so answers stay close to the present.
+  A stream that goes away is reopened with growing pauses while stream time
+  keeps running, so later frames carry the right times.
 - **Perception.** YOLOX-Nano (80 COCO classes) and CLIP ViT-B/32, both
   through ONNX Runtime on the CUDA execution provider. Perception is lazy: a
   policy pays only for the models it needs to decide, and the detector runs on

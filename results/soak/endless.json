@@ -1,0 +1,37 @@
+{
+ "scenario": "endless",
+ "measured": {
+  "frames": 172800,
+  "stream_hours": 24,
+  "uniform": {
+   "items": 200,
+   "kept": 1169,
+   "evicted": 969,
+   "eviction_log": 969,
+   "policy_ms_per_frame": 0.0,
+   "wall_s": 3.6,
+   "rss_growth_mb": 0.1
+  },
+  "coverage": {
+   "items": 200,
+   "kept": 1208,
+   "evicted": 1008,
+   "eviction_log": 1008,
+   "policy_ms_per_frame": 0.078,
+   "wall_s": 32.1,
+   "rss_growth_mb": 0.0
+  }
+ },
+ "checks": {
+  "uniform: within the item budget": true,
+  "uniform: memory use grew less than 20 MB": true,
+  "uniform: the log is bounded": true,
+  "coverage: within the item budget": true,
+  "coverage: memory use grew less than 20 MB": true,
+  "coverage: the log is bounded": true
+ },
+ "machine": "Linux x86_64, 4 cores",
+ "python": "3.13.18",
+ "opencv": "5.1.0",
+ "commit": "ed20911"
+}

@@ -1,0 +1,28 @@
+{
+ "scenario": "overload",
+ "measured": {
+  "offered_fps": 10,
+  "capacity_fps": 2.5,
+  "queue": 8,
+  "sampled": 1189,
+  "dropped": 885,
+  "delivered": 296,
+  "left_in_queue": 8,
+  "lag_p50_s": 3.16,
+  "lag_max_s": 3.21,
+  "lag_bound_s": 3.6,
+  "items": 200,
+  "rss_growth_mb": 1.1
+ },
+ "checks": {
+  "every sampled frame is accounted for": true,
+  "about three quarters were dropped": true,
+  "lag stayed under queue length times service time": true,
+  "frames stayed in order": true,
+  "memory use grew less than 20 MB": true
+ },
+ "machine": "Linux x86_64, 4 cores",
+ "python": "3.13.18",
+ "opencv": "5.1.0",
+ "commit": "ed20911"
+}
