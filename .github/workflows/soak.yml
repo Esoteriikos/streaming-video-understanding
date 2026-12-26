@@ -1,0 +1,48 @@
+name: soak
+
+# Ingest and memory against a real RTSP server, with faults. A pull request that touches
+# ingest gets a short steady run; start it by hand for a long one.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: length of the steady run
+        default: "60"
+  pull_request:
+    paths:
+      - src/svu/ingest.py
+      - src/svu/memory.py
+      - src/svu/pipeline.py
+      - tests/soak.py
+      - .github/workflows/soak.yml
+
+env:
+  MEDIAMTX: https://github.com/bluenviron/mediamtx/releases/download/v1.23.0/mediamtx_v1.23.0_linux_amd64.tar.gz
+  MEDIAMTX_SHA256: cd82c51ba450f2a495a54e3a2780c63cfe06fc2686ef453171b71759f1c30bbc
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [steady, overload, outage, lost, endless]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Install MediaMTX and ffmpeg
+        run: |
+          mkdir -p "$RUNNER_TEMP/mediamtx" && cd "$RUNNER_TEMP/mediamtx"
+          curl -sSfL -o m.tar.gz "$MEDIAMTX"
+          echo "$MEDIAMTX_SHA256  m.tar.gz" | sha256sum -c -
+          tar xzf m.tar.gz mediamtx
+          echo "$PWD" >> "$GITHUB_PATH"
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: uv run python -m tests.soak ${{ matrix.scenario }} --minutes ${{ inputs.minutes || '3' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-${{ matrix.scenario }}
+          path: results/soak/

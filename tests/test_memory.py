@@ -192,3 +192,11 @@ def test_coverage_works_with_a_byte_budget_and_one_item():
 @pytest.mark.parametrize("name", ["uniform", "coverage"])
 def test_new_policies_are_selectable(name):
     assert make_policy(name).describe()["name"] == name
+
+
+def test_eviction_log_is_bounded_but_counts_everything():
+    store = MemoryStore(KeepAll(), max_items=2, eviction_log=5)
+    for i in range(50):
+        store.add(item(i))
+    assert len(store.evictions) == 5 and store.stats.evicted == 48
+    assert store.describe()["evictions"] == 48

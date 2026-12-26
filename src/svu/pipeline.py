@@ -349,13 +349,19 @@ def run_source(
     record_features: bool = False,
     log_decisions: bool = False,
     progress: int = 0,
+    reconnect_s: float = 300.0,
 ) -> RunResult:
     """Open ``source`` with :class:`FrameSource` and run it."""
     perceiver = perceiver or LivePerceiver()
     if isinstance(perceiver, LivePerceiver):
         perceiver.warm_up()
     src = FrameSource(
-        source, target_fps=fps, max_queue=max_queue, realtime=realtime, max_frames=max_frames
+        source,
+        target_fps=fps,
+        max_queue=max_queue,
+        realtime=realtime,
+        max_frames=max_frames,
+        reconnect_s=reconnect_s,
     )
     with src:
         result = run_frames(
