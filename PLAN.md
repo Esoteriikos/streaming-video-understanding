@@ -6,14 +6,21 @@ From the roadmap in `Github_Updates/github-roadmap.md`. Standards in `Github_Upd
 
 ## Status
 
-Level 1 of 4 in progress (2026-12-25). Built and unit-tested: ingest with a
-bounded queue and drop accounting, YOLOX-Nano and CLIP ViT-B/32 on the CUDA
-execution provider, the budgeted memory with four policies and an eviction
-log, retrieval plus an OpenAI-compatible answerer that cites timestamps, the
-CLI, CI. Still to do for level 1: the 50-question evaluation set and the
-scorer, and a run of `svu demo` and `svu eval` on a GPU machine to fill the
-README results table. Level 2 needs the same GPU run across policies and
-budgets.
+Level 1 of 4: code complete, waiting for its first run on a GPU machine
+(2026-12-25).
+
+- Built and covered by unit tests: paced ingest with a bounded queue and drop
+  accounting, YOLOX-Nano and CLIP ViT-B/32 on the CUDA execution provider, the
+  budgeted memory with four policies and an eviction log, retrieval and an
+  OpenAI-compatible answerer that cites timestamps, the 50-question set, the
+  scorer, the CLI and CI.
+- To close level 1: `uv run pytest -m gpu` and `uv run svu demo` on a CUDA
+  machine.
+- To close level 2: `uv run svu eval` on the same machine, then fill the
+  README table from `results/eval.csv` and write up where selective memory
+  loses. Consider a fifth policy first: uniform sampling that halves its rate
+  whenever memory fills. It covers the whole stream, so it is a stronger
+  simple baseline than `every_n`, which keeps only the most recent frames.
 
 ## The question
 
@@ -79,12 +86,12 @@ load, limits stated, write-up.
 - **Detector: YOLOX-Nano ONNX** (Apache-2.0 weights from the Megvii release),
   through ONNX Runtime's CUDA execution provider. YOLOv8 weights are AGPL-3.0
   and were rejected on licence. YOLOX-Nano is 3.6 MB and detects the 80 COCO
-  classes; a larger YOLOX is a one-line swap when accuracy matters more than
-  GPU-seconds.
+  classes; YOLOX-Tiny takes the same input size and is the next step up when
+  accuracy matters more than GPU-seconds.
 - **Embeddings: OpenAI CLIP ViT-B/32**, fp32 ONNX export from the
   `Xenova/clip-vit-base-patch32` repository (MIT weights), same provider.
-  The int8 export was rejected: its dynamic quantisation ops are not CUDA
-  kernels. Tokenisation uses the `tokenizers` package and the repository's
+  The int8 export was rejected: ONNX Runtime has no CUDA kernel for
+  `DynamicQuantizeLinear`, so part of the graph would leave the GPU. Tokenisation uses the `tokenizers` package and the repository's
   `tokenizer.json`.
 - **CUDA only.** Sessions are created with the CUDA provider and the code
   checks that the model actually loaded there. There is no other backend.
@@ -95,8 +102,8 @@ load, limits stated, write-up.
   must cite the timestamps it used, and a citation that is not a remembered
   frame is dropped. So the model cannot invent evidence.
 - **Evaluation set is constructed, not downloaded.** The public video QA sets
-  with timestamps (ActivityNet-QA, NExT-QA, TVQA) are built on YouTube videos
-  that cannot be redistributed; Perception Test is CC-BY but far too large for
+  with timestamps (ActivityNet-QA, NExT-QA, TVQA) are built on web or
+  television video that cannot be redistributed; Perception Test is CC-BY but far too large for
   this repo. So `data/questions.json` holds 50 questions over three public
   domain films from the Prelinger Archives on archive.org, with ground-truth
   time windows written by hand from frame contact sheets. The clips are
@@ -106,5 +113,8 @@ load, limits stated, write-up.
 - **Sweeps replay a feature cache.** One pass with the models records every
   frame's embedding, detections and per-call latency; policies and budgets
   are then swept over the cache, charging the recorded latency only where the
-  policy would have run the model. The replay is checked against a live run
-  in the results.
+  policy would have run the model. `svu eval --no-cache` runs the models live
+  and records that as a separate row, which is how the replay is checked.
+- **A correct answer needs correct evidence.** A right word with a citation
+  outside the ground-truth window scores zero. Each miss is attributed to
+  sampling, forgetting, retrieval or the answering model.
