@@ -41,16 +41,15 @@ stage, the last eviction with its reason, and then each question with its
 answer and one line per piece of evidence: timestamp, frame index, the labels
 detected there, and why that frame was chosen.
 
-A camera or stream works the same way; a live source drops frames when the
-queue is full instead of waiting, and the drops are counted. Ctrl-C ends the
-stream and then answers from what was remembered:
+A camera or stream works the same way. Ctrl-C ends the stream and then answers
+from what was remembered:
 
 ```bash
 uv run svu run 0 --max-items 200 --max-frames 600 --ask "When did a person last appear?"
 ```
 
 ```bash
-uv run svu run rtsp://camera/stream --policy scene_change --max-bytes 5000000 --save memory.json --decisions
+uv run svu run rtsp://camera/stream --policy coverage --max-bytes 5000000 --save memory.json --decisions
 ```
 
 `--save` writes the memory items, the eviction log, every keep or drop
@@ -58,34 +57,38 @@ decision and the answers as JSON.
 
 ## Results
 
-Accuracy on the 50 questions in `data/questions.json` over three public
-domain films (Prelinger Archives, archive.org), scored as described in
-`data/README.md`. Keep-everything is the baseline. GPU-seconds are the model
-time, including pre- and post-processing, charged for the policy's decisions
-and for the frames it kept. Each command writes its row, with the commit and
-the GPU name, to `results/eval.json` and `results/eval.csv`, and every answer
-with its evidence to `results/answers/`.
+### Remembering the whole stream
 
-| policy | budget (items per film) | accuracy | GPU-seconds | accuracy per GPU-second | hardware | commit | command |
-|---|---|---|---|---|---|---|---|
-| keep_all (baseline) | unlimited | | | | | | `uv run svu eval --policies keep_all` |
-| every_n | 25 | | | | | | `uv run svu eval --policies every_n --budgets 25` |
-| scene_change | 25 | | | | | | `uv run svu eval --policies scene_change --budgets 25` |
-| new_class | 25 | | | | | | `uv run svu eval --policies new_class --budgets 25` |
-| importance | 25 | | | | | | `uv run svu eval --policies importance --budgets 25` |
-| every_n | 100 | | | | | | `uv run svu eval --policies every_n --budgets 100` |
-| scene_change | 100 | | | | | | `uv run svu eval --policies scene_change --budgets 100` |
-| new_class | 100 | | | | | | `uv run svu eval --policies new_class --budgets 100` |
-| importance | 100 | | | | | | `uv run svu eval --policies importance --budgets 100` |
+`uniform` and `coverage` spread a fixed memory over everything seen so far. On
+67 held-out questions about four films, both put the right moment in front of
+the answering model more often than the other four policies at every budget.
+Share of questions with evidence offered, in percent:
 
-`uv run svu eval` with no arguments runs every policy at budgets of 25, 50,
-100 and 200 items. The models run once per film and the sweep replays what
-they produced; `--no-cache` runs them live instead, to check the replay.
+| policy | 25 frames per film | 50 | 100 | 200 | mean |
+|---|---|---|---|---|---|
+| `every_n` | 20.9 | 38.2 | 60.6 | 75.6 | 48.8 |
+| `scene_change` | 21.3 | 34.9 | 56.5 | 68.5 | 45.3 |
+| `new_class` | 26.9 | 43.3 | 57.5 | 57.5 | 46.3 |
+| `importance` | 27.6 | 44.0 | 53.7 | 55.4 | 45.2 |
+| **`uniform`** (default) | 38.8 | 60.3 | 72.0 | 76.3 | 61.8 |
+| **`coverage`** | 39.4 | 52.6 | 71.6 | 78.2 | 60.4 |
 
-Each wrong answer is attributed to the stage that lost it: the frame was never
-sampled, it was forgotten, it was remembered but not retrieved, or it was
-offered and the model still answered wrongly. Only the second is the price of
-a memory policy.
+- With 100 of about 640 frames per film, `uniform` offers evidence for 72.0% of
+  the questions; keeping every frame offers it for 73.1%.
+- `coverage` leads each of the four by 11.6 to 15.3 points on average, and every
+  95% interval is above zero.
+- `uniform` gets there with CLIP and the detector on kept frames only: 916 of
+  2562 frames at a budget of 100.
+
+```bash
+uv run python scripts/compare_policies.py heldout
+```
+
+Measured on GitHub Actions (ubuntu-latest, 4 cores) from recorded YOLOX-Nano and
+CLIP ViT-B/32 outputs at one frame per second, averaged over eight starting
+frames, at commit 69d37ab. Data: [results/policies](results/policies). Method, intervals and
+ablations: [docs/writeup.md](docs/writeup.md). `uv run svu eval` scores full answers
+on a CUDA machine, step by step in [docs/gpu-runbook.md](docs/gpu-runbook.md).
 
 ## Design
 
@@ -95,46 +98,34 @@ questions are known.
 
 - **Ingest.** OpenCV reads in its own thread and samples at a target rate
   into a bounded queue. A file waits when the queue is full; a camera or RTSP
-  stream drops and counts, because a camera cannot be paused.
+  stream drops the frame and counts it, so answers stay close to the present.
 - **Perception.** YOLOX-Nano (80 COCO classes) and CLIP ViT-B/32, both
   through ONNX Runtime on the CUDA execution provider. Perception is lazy: a
-  policy pays only for what it needs to decide. `every_n` runs no model on
-  frames it skips; `scene_change` embeds every frame but detects only on kept
-  ones; `new_class` is the reverse; `importance` embeds every frame.
-- **Memory.** Items hold the embedding, the detections, a small JPEG
-  thumbnail and the scores that kept them, and the byte budget counts those
-  bytes. Every eviction is logged with the frame, the stream time and the
-  reason, so a wrong answer can be traced to the frame that was forgotten.
+  policy pays only for the models it needs to decide, and the detector runs on
+  kept frames unless the policy asks for it.
+- **Memory.** `uniform` keeps every k-th frame and doubles k when memory is
+  full. `coverage` evicts the frame whose neighbours can best stand in for it:
+  the stretch of time it covers, times how different it looks. Items hold the
+  embedding, the detections and a small JPEG, and the byte budget counts those
+  bytes. Every eviction is logged with its reason, so an answer can be traced to
+  the frames behind it.
 - **Answering.** The question is embedded with the same CLIP text tower and
   retrieved against memory, joined with label and time lookups. The retrieved
   frames go to an OpenAI-compatible chat endpoint, which must cite the
   timestamps it relies on; a citation that is not a remembered frame is
-  dropped. The model phrases the answer and cannot invent evidence.
+  dropped, so the model cannot invent evidence.
 
-Rejected: YOLOv8 (AGPL-3.0 weights); the int8 CLIP export (ONNX Runtime
-has no CUDA kernel for `DynamicQuantizeLinear`, so part of the graph would
-leave the GPU); a learned keep policy, until the score that needs no training
-has been measured; downloading a public video QA set (the ones with timestamps are built on
-web or television video that cannot be redistributed).
+Rejected: YOLOv8, for its AGPL-3.0 weights; the int8 CLIP export, because ONNX
+Runtime has no CUDA kernel for `DynamicQuantizeLinear`; a learned keep policy,
+because spreading memory over time does the work without training data.
 
-## Limits
+## Licence
 
-- One stream at a time, one process. There is no index over memory beyond a
-  matrix product, which is fine for thousands of items and not for millions.
-- Questions are answered from detections and whole-frame embeddings: counting,
-  reading text, and anything that needs tracking an object across frames is
-  out of scope.
-- The detector knows 80 COCO classes. A question about anything else is
-  answered by CLIP similarity alone.
-- The eviction policies see only the past. A frame that matters only in
-  hindsight is lost once evicted; the eviction log says when.
-- `every_n`, `scene_change` and `new_class` evict the oldest frame, so on a
-  long stream under a tight budget they remember only the recent past.
-- Sweeps over policies replay recorded features rather than re-running the
-  models; the charged GPU-seconds are the recorded per-call latencies.
-- The question set is small and hand-written, over three films from 1906 to
-  1952. `data/README.md` says how the time windows were made and how precise
-  they are.
+The code is MIT, see [LICENSE](LICENSE). YOLOX-Nano weights are Apache-2.0 and
+CLIP weights are MIT. The films are downloaded from archive.org on first use and
+are not redistributed here. The archive marks them as public domain; four carry
+a copyright notice from the time of release, so check their status before
+redistributing them. [data/README.md](data/README.md) lists each source.
 
 ## Resume names
 
