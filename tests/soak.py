@@ -102,10 +102,14 @@ class Rtsp:
             p.kill()
             p.wait()
 
-    def freeze(self, name: str, seconds: float) -> None:
-        self.running[name].send_signal(signal.SIGSTOP)
+    def hang_server(self, seconds: float) -> None:
+        """Freeze the server. ffmpeg gives up on a frozen server sooner or later, and when is
+        a matter of luck, so the publisher is replaced before the server wakes up."""
+        self.running["server"].send_signal(signal.SIGSTOP)
         time.sleep(seconds)
-        self.running[name].send_signal(signal.SIGCONT)
+        self.kill("publisher")
+        self.running["server"].send_signal(signal.SIGCONT)
+        self.start("publisher")
 
     def up(self) -> None:
         self.start("server")
@@ -251,9 +255,7 @@ def outage(rtsp: Rtsp, minutes: float) -> tuple[dict, dict]:
         rtsp.start("server")
         rtsp.start("publisher")
         time.sleep(25)
-        rtsp.freeze("server", 20)
-        if rtsp.running["publisher"].poll() is not None:
-            rtsp.start("publisher")  # ffmpeg gives up when the server hangs, a camera would not
+        rtsp.hang_server(20)
 
     thread = threading.Thread(target=faults, daemon=True)
     thread.start()
@@ -354,6 +356,8 @@ def main() -> int:
             if args.scenario != "endless":
                 rtsp.up()
             measured, checks = SCENARIOS[args.scenario](rtsp, args.minutes)
+            if not all(checks.values()) and rtsp.log.exists():
+                print(rtsp.log.read_text(errors="replace")[-20_000:], file=sys.stderr)
         finally:
             rtsp.down()
     result = {
