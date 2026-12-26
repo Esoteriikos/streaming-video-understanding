@@ -8,7 +8,7 @@ license = { file = "LICENSE" }
 dependencies = [
     "numpy>=2.0",
     "opencv-python-headless>=4.10",
-    "onnxruntime>=1.20",
+    "onnxruntime-gpu>=1.20",
     "tokenizers>=0.20",
 ]
 
@@ -38,5 +38,5 @@ select = ["E", "F", "I", "UP", "B", "W"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: needs the downloaded models or clips; skipped unless they are present"]
+markers = ["gpu: needs a CUDA device; skipped without one"]
 addopts = "-q"
