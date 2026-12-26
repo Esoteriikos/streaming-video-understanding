@@ -4,6 +4,22 @@ Watches a live video stream through a budgeted memory and answers questions
 about it with frame timestamps as evidence. The question it answers: how much
 of a stream can be forgotten while the answers stay correct?
 
+![The svu page: a 1906 street film with a cyclist beside the question "When is a cyclist riding along the street?", nine remembered frames found for it, a timeline of what memory holds, and a table comparing six memory policies.](docs/ui.jpg)
+
+```bash
+uv run svu data TripDown1905 && uv run svu ui --recorded TripDown1905
+```
+
+*Each strip in the table is what one policy still remembers of the same 14 minutes:
+`uniform` spans the whole ride, `every_n` holds the last four minutes. This is a
+recorded run of "A Trip Down Market Street" (1906): the detector and CLIP outputs come
+from `data/features/`, memory and search run live, and no answering model is connected,
+so the page shows the frames it found and gives no answer.*
+
+The page is optional and listens on 127.0.0.1 only. The recorded run works on any
+machine. With a CUDA GPU, `uv run svu ui film.mp4`, `uv run svu ui 0` and `uv run svu ui
+rtsp://camera/stream` run the models on a video, a webcam or a stream.
+
 ## Quickstart
 
 Needs a CUDA GPU, Python 3.12+, [`uv`](https://docs.astral.sh/uv/) and an
@@ -152,7 +168,8 @@ The code is MIT, see [LICENSE](LICENSE). YOLOX-Nano weights are Apache-2.0 and
 CLIP weights are MIT. The films are downloaded from archive.org on first use and
 are not redistributed here. The archive marks them as public domain; four carry
 a copyright notice from the time of release, so check their status before
-redistributing them. [data/README.md](data/README.md) lists each source.
+redistributing them. The picture above shows frames of the 1906 film, published in the
+United States before 1931 and so out of copyright there. [data/README.md](data/README.md) lists each source.
 
 ## Resume names
 

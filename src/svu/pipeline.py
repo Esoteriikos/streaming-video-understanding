@@ -188,6 +188,36 @@ class CachedPerceiver:
         return self.cache.by_index[frame.index].thumbnail
 
 
+class RecordedQueries:
+    """Text embeddings recorded with the features, in place of the CLIP text encoder."""
+
+    def __init__(self, path: Path) -> None:
+        with np.load(path, allow_pickle=False) as z:
+            self._by_text = dict(zip(z["texts"].tolist(), z["embeddings"], strict=True))
+
+    def __contains__(self, text: str) -> bool:
+        return text in self._by_text
+
+    def embed_text(self, text: str) -> np.ndarray:
+        return self._by_text[text]
+
+
+def make_item(cand: Candidate, thumbnail: bytes, reason: str) -> MemoryItem:
+    """The memory item for a candidate whose features have all been computed."""
+    assert cand.embedding is not None and cand.detections is not None
+    assert cand.novelty is not None
+    return MemoryItem(
+        frame_index=cand.frame_index,
+        t=cand.t,
+        embedding=cand.embedding.astype(np.float16),
+        detections=cand.detections,
+        thumbnail=thumbnail,
+        motion=cand.motion or 0.0,
+        novelty=cand.novelty,
+        reason=reason,
+    )
+
+
 @dataclass
 class RunResult:
     store: MemoryStore
@@ -280,18 +310,7 @@ def run_frames(
                 cand.detections = perceiver.detect(frame)
             if cand.novelty is None:
                 cand.novelty = store.novelty(cand.embedding)
-            thumb = perceiver.thumbnail(frame)
-            item = MemoryItem(
-                frame_index=frame.index,
-                t=frame.t,
-                embedding=cand.embedding.astype(np.float16),
-                detections=cand.detections,
-                thumbnail=thumb,
-                motion=cand.motion or 0.0,
-                novelty=cand.novelty,
-                reason=reason,
-            )
-            evicted = store.add(item)
+            evicted = store.add(make_item(cand, perceiver.thumbnail(frame), reason))
         else:
             evicted = []
         if log_decisions:
