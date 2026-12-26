@@ -1,0 +1,39 @@
+name: features
+
+# Runs the detector and CLIP over the evaluation films once. The artifacts are committed
+# under data/features/ so that memory policies can be compared anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      films:
+        description: JSON list of film names
+        default: '["frank_and_his_dog","Arteries1941","TripDown1905","Subway1905","AirportT1948","UncleJim1963"]'
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        film: ${{ fromJSON(inputs.films) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run python scripts/record_features.py film ${{ matrix.film }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: features-${{ matrix.film }}
+          path: data/features/*.npz
+  queries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run python scripts/record_features.py queries
+      - uses: actions/upload-artifact@v4
+        with:
+          name: features-queries
+          path: data/features/*.npz

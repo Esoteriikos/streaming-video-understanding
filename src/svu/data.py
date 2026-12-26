@@ -1,8 +1,8 @@
 """The public domain clips used by the demo and the evaluation set.
 
-All four are Prelinger Archives films on archive.org marked public domain
-(``licenseurl: creativecommons.org/licenses/publicdomain``). They are downloaded on first
-use into ``data/clips/`` (or ``$SVU_DATA_DIR/clips``) and checked by SHA-256.
+All are films on archive.org whose item page marks them public domain (a
+``creativecommons.org`` public domain ``licenseurl``). They are downloaded on first use into
+``data/clips/`` (or ``$SVU_DATA_DIR/clips``) and checked by SHA-256.
 """
 
 from __future__ import annotations
@@ -66,6 +66,37 @@ CLIPS: dict[str, Clip] = {
         title="A Trip Down Market Street Before the Fire",
         year="1906",
         source="https://archive.org/details/TripDown1905",
+    ),
+    "Subway1905": Clip(
+        name="Subway1905",
+        url="https://archive.org/download/new-york-city-subway-ride/"
+        "Interior%20NY%20Subway%2014th%20St%20To%2042nd%20St%20%28Full%29.mp4",
+        sha256="2056c7da3421aaf70e660e3861a30aa558837167765989f94a06461b378742f5",
+        size=103021975,
+        duration_s=373.6,
+        title="Interior N.Y. Subway, 14th St. to 42nd St.",
+        year="1905",
+        source="https://archive.org/details/new-york-city-subway-ride",
+    ),
+    "AirportT1948": Clip(
+        name="AirportT1948",
+        url="https://archive.org/download/AirportT1948/AirportT1948.mp4",
+        sha256="fbfee139466bc8e51d6d65d304c87d5a2639e407199a711ef418a31822a894ac",
+        size=65410298,
+        duration_s=631.4,
+        title="The Airport",
+        year="1948",
+        source="https://archive.org/details/AirportT1948",
+    ),
+    "UncleJim1963": Clip(
+        name="UncleJim1963",
+        url="https://archive.org/download/UncleJim1963/UncleJim1963.mp4",
+        sha256="ae33d44566c7323d72bbabce201483776f623db54c64a9dbefa7c9a46e2dc01f",
+        size=75775150,
+        duration_s=728.8,
+        title="Uncle Jim's Dairy Farm",
+        year="1963",
+        source="https://archive.org/details/UncleJim1963",
     ),
 }
 
