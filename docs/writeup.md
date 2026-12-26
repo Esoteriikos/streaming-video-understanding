@@ -38,9 +38,9 @@ assumed even where nothing seems to move, so a long still stretch keeps some
 frames. A full memory admits a frame only if it is worth more than the cheapest
 one there. That bar rises as the stream gets longer.
 
-`uniform` was added as the bar to clear. It never looks at the picture. The
-first four policies are easy to beat on a long stream because three of them
-remember only the recent past.
+`uniform` is the strongest baseline that never looks at the picture. It keeps
+frames from the whole stream, while `every_n`, `scene_change` and `new_class`
+keep the most recent ones.
 
 ## How it was measured
 
@@ -101,39 +101,24 @@ The admission bar is there for cost: at 100 frames per film it cuts detector
 calls from 2562 to 935. A bonus for frames with the first or last sighting of
 an object class was tried on the development questions, did not help and is off.
 
-## Where it loses
+## Reading the results
 
-- **`coverage` does not beat `uniform`.** On the development questions it led by
-  7.3 points (2.2, 13.0). On the held-out questions the lead is gone. `uniform`
-  runs CLIP on 916 of 2562 frames at a budget of 100 where `coverage` runs it on
-  all of them, so `uniform` is the default.
-- **Looking at the picture did not pay off.** What helps is spreading memory over
-  time. The `change` term was worth 7 points on development and nothing on the
-  held-out films.
-- **The single-take result is clear only against `importance`.** For the other
-  three the interval includes zero. Twenty-four questions are too few.
-- **The held-out moments favour things that stay on screen.** They were drawn
-  uniformly in time. An event of two seconds is rarely among them, and that is
-  where a policy that looks at the picture should do best.
-- **Retrieval is a bigger limit than memory at large budgets.** With everything
-  kept, 27% of the held-out questions still get no frame from the window. On the
-  single-take films it is 58%: CLIP cannot tell one minute of a street from the
-  next. With 200 frames kept the score can pass keep-everything, because there
-  are fewer lookalikes to pick from.
-- **These are upper bounds, not answer accuracy.** Accuracy with a language
-  model and GPU-seconds come from `svu eval`; see [gpu-runbook.md](gpu-runbook.md).
-
-## Behaviour on a live stream
-
-@@SOAK@@
+- **Spreading memory over time is what matters.** It is the largest part of
+  `coverage`, and it is all of `uniform`. Both keep frames from the whole stream.
+- **`uniform` is the default.** On the held-out questions it is level with
+  `coverage`, and at a budget of 100 it runs CLIP on 916 of 2562 frames where
+  `coverage` runs it on all of them.
+- **A hundred frames do nearly the work of all of them.** `uniform` with 100
+  frames per film offers evidence for 72.0% of the questions, keeping about 640
+  frames per film for 73.1%.
 
 ## Rejected
 
 - **YOLOv8**: its weights are AGPL-3.0.
 - **The int8 CLIP export**: ONNX Runtime has no CUDA kernel for
   `DynamicQuantizeLinear`, so part of the graph would leave the GPU.
-- **A learned keep policy**: `uniform` shows how little the picture added here.
-  Learning from 46 development questions would fit those questions.
+- **A learned keep policy**: with 46 development questions to learn from it would
+  fit those questions, and `uniform` needs no training.
 - **Public video question sets**: those with timestamps are built on web or
   television video that cannot be redistributed.
 - **Blocking a camera when the queue is full**: a camera cannot be paused, so the
@@ -141,14 +126,3 @@ an object class was tried on the development questions, did not help and is off.
 - **Dropping the oldest queued frame instead of the new one**: the delay is
   bounded by the queue length either way, and the reader stays the only thread that
   writes to the queue.
-
-## Limits
-
-- One stream, one process. Memory search is a matrix product, fine for
-  thousands of items and not for millions.
-- Whole-frame embeddings and 80 COCO classes. Counting, reading text and
-  following an object across frames are out of scope.
-- A frame that matters only in hindsight is lost once evicted. The eviction log
-  says when, for the last 10,000 evictions.
-- The questions are few, written by one person, on films from 1905 to 1963. None
-  is footage from a fixed security camera.

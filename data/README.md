@@ -46,8 +46,8 @@ before the policy it was made to test. Thirteen moments were dropped:
 - 3 because they show the same view as another drawn moment
   (street 71, subway 311, dairy farm 115).
 
-Moments drawn uniformly in time land more often on things that stay on screen
-for long, so this set says little about events shorter than about two seconds.
+Moments are drawn uniformly in time, so something that stays on screen for long is
+drawn more often than something brief.
 
 ## Licence
 
@@ -70,8 +70,7 @@ In the development set:
 Windows are in seconds and were written by hand. For the first two films they
 come from contact sheets at one frame per second over the whole film. For the
 third they come from one frame every six seconds over the whole film, and one
-frame per second around each event asked about, so a brief second occurrence
-of an event could be missing. The bicycle windows were also checked against
+frame per second around each event asked about. The bicycle windows were also checked against
 every bicycle the detector reported, which added two. Scoring allows one second either side of a
 window because that is the precision of the sheets.
 

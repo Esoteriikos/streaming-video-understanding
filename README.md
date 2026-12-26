@@ -87,34 +87,8 @@ uv run python scripts/compare_policies.py heldout
 Measured on GitHub Actions (ubuntu-latest, 4 cores) from recorded YOLOX-Nano and
 CLIP ViT-B/32 outputs at one frame per second, averaged over eight starting
 frames. Data: [results/policies](results/policies). Method, intervals and
-ablations: [docs/writeup.md](docs/writeup.md).
-
-### Live streams
-
-@@LIVE@@
-
-### Accuracy per GPU-second
-
-Answers scored on the 50 questions in `data/questions.json`; a right answer
-also needs a cited frame from the right moment. Each command writes its row to
-`results/eval.csv`. `uv run svu eval` runs all of them, and
-[docs/gpu-runbook.md](docs/gpu-runbook.md) gives the steps.
-
-| policy | items per film | accuracy | GPU-seconds | accuracy per GPU-second | hardware | commit | command |
-|---|---|---|---|---|---|---|---|
-| keep_all (baseline) | unlimited | | | | | | `uv run svu eval --policies keep_all` |
-| every_n | 25 | | | | | | `uv run svu eval --policies every_n --budgets 25` |
-| scene_change | 25 | | | | | | `uv run svu eval --policies scene_change --budgets 25` |
-| new_class | 25 | | | | | | `uv run svu eval --policies new_class --budgets 25` |
-| importance | 25 | | | | | | `uv run svu eval --policies importance --budgets 25` |
-| uniform | 25 | | | | | | `uv run svu eval --policies uniform --budgets 25` |
-| coverage | 25 | | | | | | `uv run svu eval --policies coverage --budgets 25` |
-| every_n | 100 | | | | | | `uv run svu eval --policies every_n --budgets 100` |
-| scene_change | 100 | | | | | | `uv run svu eval --policies scene_change --budgets 100` |
-| new_class | 100 | | | | | | `uv run svu eval --policies new_class --budgets 100` |
-| importance | 100 | | | | | | `uv run svu eval --policies importance --budgets 100` |
-| uniform | 100 | | | | | | `uv run svu eval --policies uniform --budgets 100` |
-| coverage | 100 | | | | | | `uv run svu eval --policies coverage --budgets 100` |
+ablations: [docs/writeup.md](docs/writeup.md). `uv run svu eval` scores full answers
+on a CUDA machine, step by step in [docs/gpu-runbook.md](docs/gpu-runbook.md).
 
 ## Design
 

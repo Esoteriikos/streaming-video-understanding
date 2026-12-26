@@ -1,7 +1,7 @@
 # GPU runbook
 
 The runs that need a CUDA GPU, in order. Each names what it needs, how long to
-expect and which README row it fills. The times are estimates.
+expect and which file it writes. The times are estimates.
 
 ## Machine
 
@@ -28,7 +28,7 @@ uv run svu models && uv run svu data
 uv run pytest -m gpu
 ```
 
-Must report 1 passed. A skip means the driver was not found. Fills no row.
+Must report 1 passed. A skip means the driver was not found. Writes no file.
 
 ## 3. Answering model (10 minutes, then leave it running)
 
@@ -50,7 +50,7 @@ export SVU_OPENAI_MODEL=Qwen/Qwen2.5-7B-Instruct
 uv run svu demo --save results/demo.json
 ```
 
-Three questions, each with an answer and evidence lines. Fills no row; keep
+Three questions, each with an answer and evidence lines. Writes
 `results/demo.json`.
 
 ## 5. Accuracy per GPU-second (about 1 hour)
@@ -59,9 +59,7 @@ Three questions, each with an answer and evidence lines. Fills no row; keep
 uv run svu eval
 ```
 
-Fills every row of the README table "Accuracy per GPU-second" from
-`results/eval.csv`: `accuracy`, `gpu_s`, `accuracy_per_gpu_s`, `hardware`,
-`commit`. The models run once per film, then 25 combinations of policy and
+Writes `results/eval.csv`, `results/eval.json` and `results/answers/`. The models run once per film, then 25 combinations of policy and
 budget are asked 50 questions each.
 
 Check the replay against live models (10 minutes). The row must agree with its
@@ -77,8 +75,7 @@ The same on the held-out questions (about 1 hour):
 uv run svu eval --questions data/questions_heldout.json --out results/heldout
 ```
 
-Add its table from `results/heldout/eval.csv` to `docs/writeup.md`. It fills no
-README row.
+Writes `results/heldout/eval.csv`, `eval.json` and `answers/`.
 
 ## 6. Webcam (1 hour)
 
@@ -86,8 +83,8 @@ README row.
 uv run svu run 0 --max-frames 7200 --max-items 200 --progress 600 --save results/webcam.json --ask "When did a person last appear?"
 ```
 
-Fills the webcam row of the README table "Live streams" from `run.ingest` and
-`run.memory` in `results/webcam.json`. Pull the cable for ten seconds once: the
+Writes `results/webcam.json`; the counts are under `run.ingest` and `run.memory`.
+Pull the cable for ten seconds once: the
 run must go on, with `reconnects` at 1.
 
 `results/webcam.json` holds no pictures, but it does list what was seen and when.
@@ -95,4 +92,5 @@ Read it before committing it.
 
 ## 7. Record
 
-Commit `results/` and the filled README rows on a branch and open a pull request.
+Commit `results/` on a branch, add the tables to `README.md` and `docs/writeup.md`,
+and open a pull request.
