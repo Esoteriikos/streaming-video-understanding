@@ -79,21 +79,25 @@ def test_missing_file_raises():
 
 class Camera:
     """Stands in for ``cv2.VideoCapture``. ``script`` has one entry per opening: how many
-    frames it gives before every read fails, or ``None`` if it cannot be opened."""
+    frames it gives before every read fails, or ``None`` if it cannot be opened. ``stalls``
+    makes the first connection go silent instead: each read then blocks until the timeout and
+    returns a leftover frame, as OpenCV does."""
 
-    def __init__(self, script, frame_count=-1):
+    def __init__(self, script, frame_count=-1, stalls=False):
         self.script = iter(script)
+        self.stalls = stalls
         self.frame_count = frame_count
         self.openings = 0
 
     def __call__(self, *args):
         self.openings += 1
-        return Connection(next(self.script, None), self.frame_count)
+        stalls = self.stalls and self.openings == 1
+        return Connection(next(self.script, None), self.frame_count, stalls)
 
 
 class Connection:
-    def __init__(self, frames, frame_count):
-        self.frames, self.frame_count = frames, frame_count
+    def __init__(self, frames, frame_count, stalls):
+        self.frames, self.frame_count, self.stalls = frames, frame_count, stalls
 
     def isOpened(self):  # noqa: N802 - OpenCV's name
         return self.frames is not None
@@ -103,6 +107,9 @@ class Connection:
 
     def read(self):
         if not self.frames:
+            if self.stalls:
+                time.sleep(svu.ingest._READ_TIMEOUT_S)
+                return True, np.full((4, 4, 3), 99, np.uint8)
             return False, None
         self.frames -= 1
         time.sleep(0.002)
@@ -133,6 +140,17 @@ def test_a_lost_stream_is_reopened_and_time_keeps_running(camera):
     gap = frames[5].t - frames[4].t
     assert gap > 0.2 and gap == pytest.approx(src.stats.outage_s, abs=0.05)
     assert src.stats.ended == "max_frames"
+
+
+def test_leftover_frames_of_a_silent_stream_are_discarded(camera, monkeypatch):
+    monkeypatch.setattr(svu.ingest, "_READ_TIMEOUT_S", 0.3)
+    cam = camera([5, 5], stalls=True)
+    src = FrameSource("rtsp://cam", target_fps=0, max_queue=50, reconnect_s=5.0, max_frames=10)
+    frames = list(src)
+    assert len(frames) == 10 and all(f.image.max() == 0 for f in frames)
+    assert cam.openings == 2 and src.stats.reconnects == 1
+    gap = frames[5].t - frames[4].t
+    assert gap == pytest.approx(src.stats.outage_s, abs=0.05) and 0.3 <= gap < 0.6
 
 
 def test_a_stream_that_stays_away_ends_the_run(camera):

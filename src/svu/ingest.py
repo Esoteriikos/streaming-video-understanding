@@ -179,7 +179,12 @@ class FrameSource:
         opened = time.perf_counter()
         try:
             while not self._stop.is_set():
+                asked = time.perf_counter()
                 ok, image = cap.read()
+                if self._endless and time.perf_counter() - asked >= 0.9 * _READ_TIMEOUT_S:
+                    # The stream went silent. OpenCV can still hand out a frame that was left in
+                    # the decoder; it is from before the silence, so its time would be wrong.
+                    ok = False
                 if not ok:
                     if not self._endless:
                         self.stats.ended = "end_of_source"
@@ -187,7 +192,7 @@ class FrameSource:
                     self.stats.read_errors += 1
                     now = time.perf_counter()
                     if failing_since is None:
-                        failing_since = now
+                        failing_since = asked
                     if now - failing_since > self.reconnect_s:
                         self.stats.ended = "connection_lost"
                         break
