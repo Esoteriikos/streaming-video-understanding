@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -79,8 +80,8 @@ class FrameSource:
 
     ``source`` is a file path, a webcam index (``0``, ``"0"``) or a stream URL.
     ``max_queue`` bounds how many sampled frames can wait for the consumer.
-    ``realtime`` forces live behaviour (drop instead of wait) on a file, to rehearse a
-    camera without one. ``max_frames`` stops after that many sampled frames.
+    ``realtime`` plays a file at its own frame rate and drops instead of waiting, which
+    rehearses a camera on recorded footage. ``max_frames`` stops after that many sampled frames.
     """
 
     def __init__(
@@ -103,6 +104,7 @@ class FrameSource:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._error: BaseException | None = None
+        self._paced = False  # a file replayed at its own frame rate, as a camera would
 
     # -- reader thread -----------------------------------------------------------------
     def _open(self) -> cv2.VideoCapture:
@@ -113,6 +115,7 @@ class FrameSource:
         self.stats.source_fps = fps if fps and fps > 0 and fps < 1000 else 30.0
         self.stats.width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.stats.height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        self._paced = self.live and isinstance(self.source, str) and Path(self.source).is_file()
         n = cap.get(cv2.CAP_PROP_FRAME_COUNT)
         if n and n > 0 and not self.live:
             self.stats.duration_s = n / self.stats.source_fps
@@ -131,22 +134,29 @@ class FrameSource:
         sampler = _Sampler(self.stats.source_fps, self.target_fps)
         start_frame = int(round(self.start_s * self.stats.source_fps))
         index = start_frame
+        errors_in_a_row = 0
+        opened = time.perf_counter()
         try:
             while not self._stop.is_set():
                 ok, image = cap.read()
                 if not ok:
-                    if self.live:
+                    if self.live and not self._paced:
                         self.stats.read_errors += 1
-                        if self.stats.read_errors > 50:
+                        errors_in_a_row += 1
+                        if errors_in_a_row > 50:
                             break
                         time.sleep(0.02)
                         continue
                     break
                 self.stats.frames_read += 1
-                if self.live:
-                    t = time.perf_counter() - t0
+                errors_in_a_row = 0
+                if self.live and not self._paced:
+                    t = time.perf_counter() - opened
                 else:
                     t = index / self.stats.source_fps
+                    if self._paced:
+                        due = opened + (index - start_frame) / self.stats.source_fps
+                        self._stop.wait(max(0.0, due - time.perf_counter()))
                 index += 1
                 if not sampler.take(t):
                     continue
@@ -169,7 +179,13 @@ class FrameSource:
         finally:
             cap.release()
             self.stats.wall_s = time.perf_counter() - t0
-            self._q.put(_SENTINEL)
+            while True:
+                try:
+                    self._q.put(_SENTINEL, timeout=0.1)
+                    break
+                except queue.Full:
+                    if self._stop.is_set():
+                        break
 
     # -- consumer side -----------------------------------------------------------------
     def start(self) -> FrameSource:
@@ -192,7 +208,11 @@ class FrameSource:
     def __iter__(self) -> Iterator[Frame]:
         self.start()
         while True:
-            item = self._q.get()
+            try:
+                # A timeout keeps Ctrl-C deliverable while waiting on a quiet stream.
+                item = self._q.get(timeout=0.5)
+            except queue.Empty:
+                continue
             if item is _SENTINEL:
                 if self._error is not None:
                     raise self._error

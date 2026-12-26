@@ -162,7 +162,7 @@ class SceneChange(Policy):
 
 class NewClass(Policy):
     """Keep a frame when the detector reports a class not seen in the last ``cooldown_s``
-    seconds. Each class is also kept at least once."""
+    seconds. Evicts the oldest frame, like every policy that has no score."""
 
     name = "new_class"
     needs = frozenset({"detections"})
@@ -187,11 +187,6 @@ class NewClass(Policy):
         if fresh:
             return True, "new_class " + ",".join(sorted(set(fresh)))
         return False, "no_new_class"
-
-    def evict_key(self, item: MemoryItem) -> float:
-        # Protect the only frame holding a label: evict frames whose labels all appear
-        # elsewhere first, oldest first within each group.
-        return item.t
 
     def describe(self) -> dict[str, object]:
         return {"name": self.name, "cooldown_s": self.cooldown_s, "min_score": self.min_score}

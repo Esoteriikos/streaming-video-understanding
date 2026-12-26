@@ -92,3 +92,13 @@ def test_run_source_reads_a_file_through_the_fake_perceiver(tmp_path: Path):
     assert r.ingest is not None and r.ingest.frames_sampled == 10
     assert len(r.store) == 10
     assert r.as_dict()["ingest"]["frames_dropped"] == 0
+
+
+def test_ctrl_c_ends_the_stream_and_keeps_the_memory():
+    def endless():
+        yield from frames(30)
+        raise KeyboardInterrupt
+
+    r = run_frames(endless(), KeepAll(), FakePerceiver(SCENES))
+    assert r.interrupted is True
+    assert len(r.store) == 30

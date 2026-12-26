@@ -57,6 +57,12 @@ class LivePerceiver:
             self._det = Detector(conf=self.det_conf, device_id=self.device_id)
         return self._det
 
+    def warm_up(self) -> None:
+        """Run each model once so the first real frame is not charged for initialisation."""
+        blank = np.zeros((480, 640, 3), dtype=np.uint8)
+        self.clip.embed_image(blank)
+        self.detector(blank)
+
     def motion(self, frame: Frame) -> float:
         t0 = time.perf_counter()
         small = small_grey(frame.image)
@@ -191,6 +197,7 @@ class RunResult:
     ingest: IngestStats | None = None
     decisions: list[dict[str, object]] = field(default_factory=list)
     features: FeatureCache | None = None
+    interrupted: bool = False
 
     @property
     def compute_s(self) -> float:
@@ -204,9 +211,28 @@ class RunResult:
             "wall_s": round(self.wall_s, 3),
             "compute_s": round(self.compute_s, 3),
             "perception_s": {k: round(v, 3) for k, v in self.perception_s.items()},
+            "interrupted": self.interrupted,
             "memory": self.store.describe(),
             "ingest": self.ingest.as_dict() if self.ingest else None,
         }
+
+
+class _Interruptible:
+    """Iterate until the source ends or Ctrl-C arrives while waiting for a frame."""
+
+    def __init__(self, frames: Iterable[Frame]) -> None:
+        self._it = iter(frames)
+        self.interrupted = False
+
+    def __iter__(self) -> _Interruptible:
+        return self
+
+    def __next__(self) -> Frame:
+        try:
+            return next(self._it)
+        except KeyboardInterrupt:
+            self.interrupted = True
+            raise StopIteration from None
 
 
 def run_frames(
@@ -219,7 +245,11 @@ def run_frames(
     log_decisions: bool = False,
     progress: int = 0,
 ) -> RunResult:
-    """Feed ``frames`` through ``policy`` into a new :class:`MemoryStore`."""
+    """Feed ``frames`` through ``policy`` into a new :class:`MemoryStore`.
+
+    Ctrl-C ends the stream, not the run: what was remembered so far is returned, so an
+    endless camera can still be asked questions.
+    """
     store = MemoryStore(policy, max_items=max_items, max_bytes=max_bytes)
     needs = policy.needs
     t_wall = time.perf_counter()
@@ -227,7 +257,8 @@ def run_frames(
     last_t = 0.0
     decisions: list[dict[str, object]] = []
     records: list[FeatureRecord] = []
-    for frame in frames:
+    stream = _Interruptible(frames)
+    for frame in stream:
         n += 1
         last_t = frame.t
         cand = Candidate(frame_index=frame.index, t=frame.t)
@@ -300,6 +331,7 @@ def run_frames(
         perception_s=dict(perceiver.cost_s),
         decisions=decisions,
         features=FeatureCache(records, {}) if record_features else None,
+        interrupted=stream.interrupted,
     )
 
 
@@ -319,6 +351,8 @@ def run_source(
 ) -> RunResult:
     """Open ``source`` with :class:`FrameSource` and run it."""
     perceiver = perceiver or LivePerceiver()
+    if isinstance(perceiver, LivePerceiver):
+        perceiver.warm_up()
     src = FrameSource(
         source, target_fps=fps, max_queue=max_queue, realtime=realtime, max_frames=max_frames
     )
